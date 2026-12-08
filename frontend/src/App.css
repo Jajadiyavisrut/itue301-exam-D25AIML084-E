@@ -1,0 +1,119 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #15314b;
+  background: #f3f8fa;
+  line-height: 1.5;
+  --blue: #154e88;
+  --teal: #0f6b67;
+  --border: #cbdde3;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+h1, h2 { margin: 0 0 0.75rem; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
+h2 { font-size: 1.15rem; }
+p { text-wrap: pretty; }
+a { color: var(--blue); }
+:focus-visible { outline: 3px solid #008680; outline-offset: 3px; }
+
+.site-header {
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+
+.navigation, .page {
+  width: min(70rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.navigation, .nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.navigation { justify-content: space-between; padding-block: 0.75rem; }
+.navigation a { font-weight: 600; text-decoration: none; padding-block: 0.45rem; }
+.navigation a:hover { text-decoration: underline; }
+.navigation .brand { color: var(--teal); font-size: 1.35rem; font-weight: 750; }
+.page { padding-block: clamp(1.5rem, 5vw, 3rem); }
+
+.panel, .appointment-card {
+  padding: clamp(1rem, 4vw, 1.75rem);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+}
+
+.panel p { margin-block: 0 0.75rem; }
+.login-panel, .booking-panel { margin-inline: auto; }
+.login-panel { max-width: 28rem; border-top: 4px solid var(--teal); }
+.booking-panel { max-width: 38rem; }
+.muted, dt { color: #4a6274; }
+
+label { display: block; margin-block: 0.85rem 0.3rem; font-weight: 650; }
+input, select, button { font: inherit; }
+input, select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #8faab7;
+  border-radius: 0.45rem;
+  background: white;
+  color: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--blue);
+  border-radius: 0.45rem;
+  background: var(--blue);
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover { background: #103f70; }
+.secondary { background: white; color: var(--blue); }
+.secondary:hover { background: #eaf3fc; }
+form > button { margin-top: 1rem; }
+.login-panel > button { margin-top: 0.75rem; }
+.feedback { color: var(--teal); }
+.panel .feedback { margin: 0.75rem 0 0; }
+.feedback:empty { margin: 0; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.panel .fee {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0.75rem;
+  border-radius: 0.45rem;
+  background: #e6f5f2;
+  color: #105e57;
+  font-weight: 650;
+}
+
+.appointment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.card-heading { display: flex; align-items: flex-start; gap: 0.65rem; justify-content: space-between; }
+.card-heading h2 { margin-bottom: 0.2rem; }
+.card-heading p { margin: 0; }
+.appointment-details { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.appointment-details dd { margin: 0; font-weight: 600; }
+.appointment-details, output { font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 700; }
+.video-badge { background: #e6f5f2; color: #105e57; }
+
+@media (max-width: 30rem) {
+  .field-row { grid-template-columns: 1fr; gap: 0; }
+}
