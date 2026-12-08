@@ -7,7 +7,7 @@ const statusColors = {
 }
 
 export default function AppointmentCard({
-  appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel,
+  appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel, cancelling = false,
 }) {
   const [year, month, day] = date.slice(0, 10).split('-')
 
@@ -30,7 +30,9 @@ export default function AppointmentCard({
         <div><dt>Fee</dt><dd>₹{fee}</dd></div>
       </dl>
       {status === 'booked' && (
-        <button className="secondary" type="button" onClick={() => onCancel(appointmentNo)}>Cancel</button>
+        <button className="secondary" type="button" disabled={cancelling} onClick={() => onCancel(appointmentNo)}>
+          {cancelling ? 'Cancelling…' : 'Cancel'}
+        </button>
       )}
     </article>
   )

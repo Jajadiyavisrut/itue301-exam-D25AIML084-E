@@ -1,63 +1,144 @@
-import { useState } from 'react'
-import { developmentDoctors } from '../fixtures/developmentDoctors.js'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiRequest } from '../api.js'
+import { useAuth } from '../context/useAuth.js'
 
 const timeSlots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30']
-const initialDoctors = import.meta.env.DEV ? developmentDoctors : []
+const isAvailable = (doctor) => (doctor.isAvailable ?? doctor.available) === true
 
-export default function BookAppointmentPage({ doctors = initialDoctors }) {
+function today() {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+}
+
+export default function BookAppointmentPage() {
+  const { token, logout } = useAuth()
+  const [doctors, setDoctors] = useState([])
+  const [doctorLoading, setDoctorLoading] = useState(true)
+  const [doctorError, setDoctorError] = useState('')
   const [doctorId, setDoctorId] = useState('')
   const [date, setDate] = useState('')
   const [timeSlot, setTimeSlot] = useState('')
   const [visitType, setVisitType] = useState('in-person')
-  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [confirmation, setConfirmation] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function loadDoctors() {
+      try {
+        const response = await apiRequest('/doctors', { token, signal, onUnauthorized: logout })
+        const list = response?.doctors ?? response
+        if (!Array.isArray(list)) throw new Error('MediSlot could not read the doctor list.')
+        if (!signal.aborted) setDoctors(list)
+      } catch (failure) {
+        if (!signal.aborted) setDoctorError(failure.message)
+      } finally {
+        if (!signal.aborted) setDoctorLoading(false)
+      }
+    }
+    loadDoctors()
+    return () => controller.abort()
+  }, [token, logout])
 
   const doctor = doctors.find((entry) => entry._id === doctorId)
   const payableFee = doctor
     ? (visitType === 'video' ? Math.round(doctor.consultationFee * 0.8) : doctor.consultationFee)
     : null
+  const earliestDate = today()
+  const dateLabel = date ? date.split('-').reverse().join('/') : 'Select a date'
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    setMessage('Booking will be available when the API is connected.')
+    if (submitting) return
+    setError('')
+    setConfirmation(null)
+    if (!doctor || !isAvailable(doctor) || !date || date < earliestDate || !timeSlots.includes(timeSlot)) {
+      setError('Select an available doctor, a current or future date, and a valid time slot.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const response = await apiRequest('/appointments', {
+        method: 'POST', body: { doctorId, date, timeSlot, visitType }, token, onUnauthorized: logout,
+      })
+      const appointment = response?.appointment ?? response
+      if (!appointment?.appointmentNo || appointment.fee == null) {
+        throw new Error('MediSlot could not read the booking confirmation. Check My Appointments before retrying.')
+      }
+      setConfirmation(appointment)
+      setTimeSlot('')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
-    <section className="panel booking-panel">
-      <h1>Book an appointment</h1>
-      {import.meta.env.DEV && doctors === developmentDoctors && (
-        <p className="muted">Development preview with sample doctors.</p>
-      )}
-      {doctors.length === 0 && <p className="muted">Doctor availability will appear when the API is connected.</p>}
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="doctor">Doctor</label>
-        <select id="doctor" required value={doctorId} onChange={(event) => setDoctorId(event.target.value)}>
-          <option value="">Select a doctor</option>
-          {doctors.map((entry) => <option key={entry._id} value={entry._id}>{entry.name}</option>)}
-        </select>
-        <div className="field-row">
-          <div>
-            <label htmlFor="date">Appointment date</label>
-            <input id="date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
+    <section>
+      <header className="page-heading">
+        <h1>Book an appointment</h1>
+        <p className="muted">Choose an available doctor and a time that works for you.</p>
+      </header>
+      {confirmation && <div className="notice success" role="status">
+        Appointment {confirmation.appointmentNo} confirmed. Confirmed fee ₹{confirmation.fee}.{' '}
+        <Link to="/my-appointments">Go to My Appointments</Link>
+      </div>}
+      <form className="booking-layout" onSubmit={handleSubmit} aria-busy={doctorLoading || submitting}>
+        <div className="panel">
+          <h2>Visit details</h2>
+          {doctorLoading && <p className="notice" role="status">Loading doctors…</p>}
+          {doctorError && <p className="notice error" role="alert">{doctorError}</p>}
+          {!doctorLoading && !doctorError && !doctors.some(isAvailable) && <p className="muted">No doctors are currently available.</p>}
+          <label htmlFor="doctor">Doctor</label>
+          <select id="doctor" required disabled={doctorLoading || !!doctorError} value={doctorId}
+            onChange={(event) => setDoctorId(event.target.value)}>
+            <option value="">Select a doctor</option>
+            {doctors.map((entry) => <option key={entry._id} value={entry._id} disabled={!isAvailable(entry)}>
+              {entry.name} · {entry.specialization} · ₹{entry.consultationFee} · {isAvailable(entry) ? 'Available' : 'Unavailable'}
+            </option>)}
+          </select>
+          <div className="field-row">
+            <div>
+              <label htmlFor="date">Appointment date</label>
+              <input id="date" type="date" min={earliestDate} required value={date}
+                onChange={(event) => setDate(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="time-slot">Time slot</label>
+              <select id="time-slot" required value={timeSlot} onChange={(event) => setTimeSlot(event.target.value)}>
+                <option value="">Select a time</option>
+                {timeSlots.map((slot) => <option key={slot}>{slot}</option>)}
+              </select>
+            </div>
           </div>
-          <div>
-            <label htmlFor="time-slot">Time slot</label>
-            <select id="time-slot" required value={timeSlot} onChange={(event) => setTimeSlot(event.target.value)}>
-              <option value="">Select a time</option>
-              {timeSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
-            </select>
-          </div>
+          <label htmlFor="visit-type">Visit type</label>
+          <select id="visit-type" value={visitType} onChange={(event) => setVisitType(event.target.value)}>
+            <option value="in-person">In-person</option>
+            <option value="video">Video</option>
+          </select>
         </div>
-        <label htmlFor="visit-type">Visit type</label>
-        <select id="visit-type" value={visitType} onChange={(event) => setVisitType(event.target.value)}>
-          <option value="in-person">In-person</option>
-          <option value="video">Video</option>
-        </select>
-        <p className="fee">Payable fee <output htmlFor="doctor visit-type" aria-live="polite">
-          {payableFee === null ? 'Select a doctor' : `₹${payableFee}`}
-        </output></p>
-        <button type="submit">Request appointment</button>
+        <div className="panel booking-summary">
+          <h2>Booking summary</h2>
+          <dl>
+            <div><dt>Doctor</dt><dd>{doctor?.name ?? 'Select a doctor'}</dd></div>
+            {doctor && <div><dt>Specialization</dt><dd>{doctor.specialization}</dd></div>}
+            <div><dt>Date</dt><dd>{dateLabel}</dd></div>
+            <div><dt>Time</dt><dd>{timeSlot || 'Select a time'}</dd></div>
+            <div><dt>Visit type</dt><dd>{visitType === 'video' ? 'Video' : 'In-person'}</dd></div>
+          </dl>
+          <p className="fee">Payable fee <output htmlFor="doctor visit-type" aria-live="polite">
+            {payableFee === null ? '—' : '₹' + payableFee}
+          </output></p>
+          {error && <p className="notice error" role="alert">{error}</p>}
+          <button className="auth-submit" disabled={submitting || !doctor || doctorLoading} type="submit">
+            {submitting ? 'Booking…' : 'Book appointment'}
+          </button>
+        </div>
       </form>
-      <p className="feedback" role="status">{message}</p>
     </section>
   )
 }

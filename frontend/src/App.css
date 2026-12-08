@@ -48,9 +48,6 @@ a { color: var(--blue); }
 }
 
 .panel p { margin-block: 0 0.75rem; }
-.login-panel, .booking-panel { margin-inline: auto; }
-.login-panel { max-width: 28rem; border-top: 4px solid var(--teal); }
-.booking-panel { max-width: 38rem; }
 .muted, dt { color: #4a6274; }
 
 label { display: block; margin-block: 0.85rem 0.3rem; font-weight: 650; }
@@ -81,10 +78,6 @@ button:hover { background: #103f70; }
 .secondary { background: white; color: var(--blue); }
 .secondary:hover { background: #eaf3fc; }
 form > button { margin-top: 1rem; }
-.login-panel > button { margin-top: 0.75rem; }
-.feedback { color: var(--teal); }
-.panel .feedback { margin: 0.75rem 0 0; }
-.feedback:empty { margin: 0; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .panel .fee {
   display: flex;
@@ -113,6 +106,80 @@ form > button { margin-top: 1rem; }
 .appointment-details, output { font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 700; }
 .video-badge { background: #e6f5f2; color: #105e57; }
+
+.login-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 56rem;
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  overflow: hidden;
+}
+
+.login-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  background: #123454;
+  color: white;
+}
+
+.login-intro .auth-brand { margin: 0 0 1.25rem; color: #96e3d8; font-weight: 750; }
+.login-intro h2 { max-width: 18ch; font-size: clamp(1.55rem, 4vw, 2.4rem); }
+.login-intro p:last-child { max-width: 33ch; color: #e0edf5; margin-bottom: 0; }
+.login-panel { padding: clamp(1.25rem, 5vw, 3rem); border: 0; border-radius: 0; }
+.signup-panel, .recovery-panel { margin-inline: auto; border-top: 4px solid var(--teal); }
+.signup-panel { max-width: 45rem; }
+.recovery-panel { max-width: 30rem; }
+.auth-footer { border-top: 1px solid var(--border); padding-top: 1rem; }
+.panel .auth-footer { margin: 1.25rem 0 0; }
+.auth-submit { width: 100%; margin-top: 1rem; }
+.recovery-link { display: inline-block; margin-top: 0.65rem; }
+
+fieldset { margin: 1.25rem 0 0; padding: 0.5rem 0 0; border: 0; min-width: 0; }
+legend { width: 100%; padding: 0 0 0.35rem; border-bottom: 1px solid var(--border); font-weight: 700; }
+.password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
+.password-toggle { min-width: 4rem; padding-inline: 0.65rem; background: white; color: var(--blue); }
+.password-toggle:hover { background: #eaf3fc; }
+.password-rules { margin-block: 0.5rem 0; padding-left: 1.2rem; color: #4a6274; font-size: 0.875rem; }
+.password-rules [data-met="true"] { color: #166534; }
+[aria-invalid="true"] { border-color: #a42330; }
+.field-error { color: #9b2230; }
+.field .field-error { margin: 0.35rem 0 0; font-size: 0.875rem; }
+button:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.notice { padding: 0.7rem 0.85rem; background: #eaf3fc; border-radius: 0.45rem; }
+.panel .notice { margin-block: 0.75rem; }
+.notice.error { background: #fce8e9; color: #82232b; }
+.notice.success { background: #dff3ea; color: #145746; }
+.notice + .booking-layout { margin-top: 1rem; }
+.page-heading p { margin: 0 0 1.35rem; }
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.booking-summary dl { margin: 0; }
+.booking-summary dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.45rem;
+  border-bottom: 1px solid #edf2f4;
+}
+.booking-summary dd { margin: 0; text-align: right; font-weight: 650; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; }
+.filters > div { flex: 1 1 10rem; }
+.filters label { margin-top: 0; }
+
+@media (max-width: 46rem) {
+  .login-layout, .booking-layout { grid-template-columns: 1fr; }
+  .login-intro .auth-brand { margin-bottom: 0.65rem; }
+}
 
 @media (max-width: 30rem) {
   .field-row { grid-template-columns: 1fr; gap: 0; }
