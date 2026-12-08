@@ -6,6 +6,7 @@ const { Appointment } = require('../models/Appointment');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const { updateAvailability } = require('./doctors');
+const { invalidateDoctors } = require('../doctorCache');
 
 const router = express.Router();
 router.use(authGuard, authorize('admin'));
@@ -46,6 +47,7 @@ router.post('/doctors', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Enter a doctor name, specialization, and a fee between ₹100 and ₹5,000.' });
   }
   const doctor = await Doctor.create({ name, specialization, consultationFee, isAvailable, approvalStatus: 'approved' });
+  invalidateDoctors();
   res.status(201).json({ success: true, doctor });
 });
 
@@ -62,7 +64,10 @@ router.patch('/doctors/:id/approval', async (req, res) => {
     { approvalStatus },
     { returnDocument: 'after', runValidators: true },
   );
-  if (doctor) return res.json({ success: true, doctor });
+  if (doctor) {
+    invalidateDoctors();
+    return res.json({ success: true, doctor });
+  }
   if (!await Doctor.exists({ _id: id })) {
     return res.status(404).json({ success: false, message: 'Doctor profile not found.' });
   }

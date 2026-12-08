@@ -104,6 +104,7 @@ npm.cmd --prefix backend run seed
 | `FRONTEND_ORIGIN` | `backend/.env` | `http://localhost:5173` for local development. Set the exact HTTPS frontend origin in production. |
 | `ADMIN_USERNAME` | `backend/.env` | `admin001` |
 | `ADMIN_PASSWORD` | `backend/.env` | Set privately before running the administrator seed. |
+| `ADMIN_EMAIL` | `backend/.env` | Optional administrator email address. |
 
 ## Running the Application
 
@@ -147,6 +148,8 @@ Set `ADMIN_PASSWORD` privately in `backend/.env` and run the seed once. The defa
 npm.cmd --prefix backend run seed:admin
 ```
 
+To deliberately update the existing administrator from private settings, run `npm.cmd --prefix backend run seed:admin -- --reset-password`. This operation targets only the matching administrator username.
+
 Sign in at `/admin/login` using the administrator username. Patient and doctor users sign in with email. Public administrator signup is unavailable.
 
 ## Doctor Approval Workflow
@@ -172,6 +175,7 @@ Doctor signup requires Atlas or a MongoDB replica set that supports transactions
 | GET | `/api/v1/appointments/my` | Patient | List the signed-in patient's appointments | Live |
 | PATCH | `/api/v1/appointments/:id/cancel` | Appointment owner | Cancel a booked appointment by MongoDB ID | Live |
 | PATCH | `/api/v1/appointments/:id/status` | Doctor | Advance an appointment to its next allowed status | Live |
+| PATCH | `/api/v1/appointments/:id/approval` | Assigned doctor | Approve or decline a pending booking | Live |
 | GET | `/api/v1/auth/me` | Authenticated | Restore safe user information | Live |
 | POST | `/api/v1/auth/logout` | Session client | Clear the session cookie | Live |
 | GET | `/api/v1/doctor/profile`, `/api/v1/doctor/appointments` | Doctor | Get the linked profile and assigned visits | Live |
@@ -202,7 +206,7 @@ The global logger records method, path, status, and duration on response complet
 | --- | --- |
 | User | Name, normalized unique email, phone, bcrypt password hash excluded by default, role, optional unique username, and optional unique Doctor reference |
 | Doctor | Name, specialization, consultation fee from ₹100 to ₹5,000, availability, optional unique medical registration number, and approval status |
-| Appointment | Patient and doctor references, unique appointment number, UTC date, permitted time slot, visit type, status, and confirmed fee |
+| Appointment | Patient and doctor references, unique appointment number, UTC date, permitted time slot, visit type, status, booking approval, and server-calculated fee |
 
 All schemas use timestamps. The partial unique `{ doctorId: 1, date: 1, timeSlot: 1 }` index protects non-cancelled slots under concurrent requests. The `{ patientId: 1, date: -1 }` index supports populated patient appointment history in descending date order.
 
@@ -211,6 +215,7 @@ All schemas use timestamps. The partial unique `{ doctorId: 1, date: 1, timeSlot
 - Only an approved, available doctor can be booked. The permitted slots are 09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, and 12:30.
 - The server normalizes dates to midnight UTC, uses the doctor's full fee for in-person visits, and uses `Math.round(consultationFee * 0.8)` for video visits. It ignores client-supplied fees and generates a unique appointment number.
 - The patient who owns a booked appointment can cancel it and release the slot. Doctor status advances only from booked to checked-in to in-consultation to completed.
+- New bookings reserve the slot while awaiting the assigned doctor's approval. Approval enables check-in. Declining cancels the booking and releases the slot. Existing bookings retain their confirmed status, and a doctor needs a linked account to review new requests.
 - The API maps validation and cast failures to HTTP 400 and duplicate keys to HTTP 409. Validation responses use field and rule messages without raw submitted values.
 
 ## Performance Optimization
@@ -230,14 +235,24 @@ The historical Task 1 baseline was `index-vJ7-a9kV.js`, **265.76 kB raw** and **
 
 ## Caching Performance
 
-| Trial | Cache result | Response time |
-| --- | --- | --- |
-| 1 | MISS | Pending Task 5 |
-| 2 | MISS | Pending Task 5 |
-| 3 | MISS | Pending Task 5 |
-| 1 | HIT | Pending Task 5 |
-| 2 | HIT | Pending Task 5 |
-| 3 | HIT | Pending Task 5 |
+Each API instance uses one NodeCache with a 60-second TTL. `GET /api/v1/doctors` caches the approved public directory under `doctors:all`. Responses expose `X-Cache: MISS` for MongoDB reads and `X-Cache: HIT` for cache reads. Successful profile creation, availability changes, and approval or rejection clear the key. Pending and rejected profiles are filtered before caching.
+
+The following measurements used automated Node.js HTTP requests to the local API against live Atlas. Postman desktop automation was unavailable.
+
+| Request | MISS (ms) | HIT (ms) |
+| --- | ---: | ---: |
+| 1 | 48.06 | 1.20 |
+| 2 | 47.20 | 0.89 |
+| 3 | 210.28 | 0.78 |
+| Average | 101.85 | 0.96 |
+
+In these three pairs, serving the cached directory lowered the mean response time from 101.85 ms to 0.96 ms by avoiding the Atlas read.
+
+### Postman evidence
+
+1. Start MediSlot and open a new unauthenticated GET request in Postman for `http://localhost:5000/api/v1/doctors`.
+2. Wait at least 61 seconds after the last request to that endpoint. Send the request, open response **Headers**, and capture `X-Cache: MISS` with the displayed response time.
+3. Send it again immediately. Capture `X-Cache: HIT` and the response time. Repeat the wait and the two requests for three pairs. Keep the booking page closed while waiting so it does not warm the cache.
 
 ## Richardson Maturity Model
 
@@ -246,11 +261,14 @@ Responses omit hypermedia controls, which are required for Level 3.
 
 ## Event-Driven Architecture
 
-Pending Task 5. Document the event producers, listeners, and processing behavior once implemented.
+Once MongoDB saves a booking request, the API emits `appointment-booked` with its appointment number, doctor name, date, and time slot. One startup-registered listener logs a timestamped reminder start, waits asynchronously for 2,000 ms to simulate SMS, and logs completion. The HTTP 201 response proceeds while the timer runs. Failed and duplicate bookings emit no event, and listener failures are caught locally.
 
 ## Scaling Analysis
 
-Pending Task 5. Use measured timings and the implemented cache and event-processing behavior as inputs.
+With three API instances behind a load balancer, local caches can diverge. A shared Redis cache would give all instances the same doctor directory.
+The in-process event bus is neither shared nor durable. A durable queue would allow reminder workers to receive and retry jobs across instances.
+Concurrent slot checks can race across processes, so MongoDB's atomic partial unique index remains the booking authority.
+Keep API processes stateless with shared infrastructure and consistent JWT signing configuration.
 
 ## Testing
 
@@ -267,9 +285,19 @@ npm.cmd --prefix frontend run preview
 - Chromium verified confirmation fields, refresh and logout, the three role dashboards, doctor availability and check-in controls, admin doctor creation, live booking and cancellation, and a 390 px admin layout. Production build and lint passed. The default `python start.py` launcher served the updated frontend and backend. Disposable verification records were removed.
 - Task 4 live Atlas checks passed for the three collection names, schema validation, both appointment indexes and the three seeded doctors. Tests verified registration rollback, duplicate email and registration numbers, approval and rejection, cookie and Bearer access, doctor ownership, and safe database error responses.
 - Concurrent requests for the same active slot returned one HTTP 201 and one HTTP 409. Tests also verified UTC persistence, server-calculated fees, cancellation and rebooking, status transitions, and populated patient-specific history in descending date order.
-- Chromium verified doctor signup, pending sign-in rejection, administrator approval, and the approved doctor dashboard with an HTTP-only session. Build and lint passed, and `python start.py` served both default ports. The test used a disposable administrator. The permanent `admin001` account requires `ADMIN_PASSWORD` in `backend/.env`.
+- Task 4 Chromium verification used a disposable administrator to verify doctor signup, pending sign-in rejection, administrator approval, and the approved doctor dashboard with an HTTP-only session.
+- The permanent administrator was initialized from private environment settings. Atlas verified the administrator role and bcrypt comparison. Chromium verified sign-in at `/admin/login`, redirect to `/admin`, session restoration on refresh, and cookie removal on logout.
+- Task 5 verified directory invalidation after profile creation, availability changes, approval and rejection. The next request after 61.33 seconds returned MISS and the following request returned HIT. The booking response logger recorded HTTP 201 in 170.8 ms before the reminder completed, and the duplicate HTTP 409 produced no extra event.
+- Chromium verified the landing page at desktop and mobile sizes and an assigned doctor's approval of a real Atlas booking. API tests verified that other doctors cannot approve it, check-in requires approval, and a declined slot can be rebooked. Build and lint passed.
 
 ## Screenshots
+
+Task 5 evidence uses live Atlas responses and disposable booking accounts.
+
+- [MediSlot landing page](output/playwright/task5/01-landing.png)
+- [Doctor booking approval](output/playwright/task5/02-doctor-approval.png)
+- [Automated cache timings and TTL evidence](output/playwright/task5/cache-http.json)
+- [Reminder console evidence](output/playwright/task5/reminder-console.txt)
 
 Task 4 evidence uses live Atlas data and disposable accounts.
 
@@ -323,6 +351,7 @@ For the saved-document screenshot, open `medislot` → `Appointment` in MongoDB 
 - Credential handling and token-based recovery. [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
 - Session cookie attributes, credentialed origins, and CSRF checks. [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) · [Express CORS](https://expressjs.com/en/resources/middleware/cors/) · [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 - Atomic doctor registration, model validation, and slot uniqueness. [Mongoose transactions](https://mongoosejs.com/docs/transactions.html) · [Mongoose validation](https://mongoosejs.com/docs/validation.html) · [MongoDB partial indexes](https://www.mongodb.com/docs/manual/core/index-partial/)
+- Event delivery, local TTL caching, and response evidence. [Node.js EventEmitter](https://nodejs.org/api/events.html) · [NodeCache](https://github.com/node-cache/node-cache) · [Postman response data](https://learning.postman.com/docs/use/send-requests/response-data/responses/)
 - Express error propagation, schemas, partial indexes, token verification, and hashing. [Express](https://expressjs.com/en/guide/error-handling/) · [Mongoose](https://mongoosejs.com/docs/guide.html) · [MongoDB](https://www.mongodb.com/docs/manual/core/index-partial/) · [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) · [bcrypt](https://github.com/kelektiv/node.bcrypt.js)
 
 ## Author

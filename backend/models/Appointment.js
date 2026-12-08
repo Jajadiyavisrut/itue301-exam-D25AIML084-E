@@ -22,6 +22,7 @@ const appointmentSchema = new mongoose.Schema({
   visitType: { type: String, enum: visitTypes, default: 'in-person' },
   fee: { type: Number, min: 0 },
   status: { type: String, enum: [...activeStatuses, 'cancelled'], default: 'booked' },
+  bookingApproval: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' },
 }, { collection: 'Appointment', timestamps: true });
 
 appointmentSchema.index(

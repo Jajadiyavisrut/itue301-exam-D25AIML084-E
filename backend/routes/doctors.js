@@ -3,13 +3,14 @@ const { isObjectIdOrHexString } = require('mongoose');
 const Doctor = require('../models/Doctor');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
+const { readDoctors, invalidateDoctors } = require('../doctorCache');
 
 const router = express.Router();
 const fields = 'name specialization consultationFee isAvailable';
 
 router.get('/', async (req, res) => {
-  const doctors = await Doctor.find({ approvalStatus: 'approved' }).select(fields).sort({ name: 1 });
-  res.json({ success: true, doctors });
+  const { doctors, outcome } = await readDoctors();
+  res.set({ 'X-Cache': outcome, 'Cache-Control': 'no-store' }).json({ success: true, doctors });
 });
 
 async function updateAvailability(req, res) {
@@ -25,6 +26,7 @@ async function updateAvailability(req, res) {
     { _id: id, approvalStatus: 'approved' }, { isAvailable }, { returnDocument: 'after', runValidators: true },
   ).select(fields);
   if (!doctor) return res.status(404).json({ success: false, message: 'Approved doctor profile not found.' });
+  invalidateDoctors();
   res.json({ success: true, doctor });
 }
 

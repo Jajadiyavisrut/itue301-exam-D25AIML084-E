@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom'
-import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import { ROUTES } from '../config/urls.js'
 
 export default function DoctorApprovalPage() {
@@ -16,7 +15,6 @@ export default function DoctorApprovalPage() {
   return (
     <section className="panel recovery-panel">
       <h1>{title}</h1>
-      <AuthRoleNav />
       <p>{message}</p>
       <Link to={ROUTES.DOCTOR_LOGIN}>Go to doctor sign in</Link>
     </section>

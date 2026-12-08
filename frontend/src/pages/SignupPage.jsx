@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import { API, ROLE_LOGIN, ROUTES } from '../config/urls.js'
 import FormField from '../components/FormField.jsx'
-import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import { isEmail, passwordError } from '../validation.js'
 
 export default function SignupPage({ role = 'patient' }) {
@@ -73,7 +72,6 @@ export default function SignupPage({ role = 'patient' }) {
   return (
     <section className="panel signup-panel">
       <h1>{doctor ? 'Apply as a doctor' : 'Create your account'}</h1>
-      <AuthRoleNav />
       <p className="muted">{doctor ? 'An administrator will review your professional details.' : 'Create a patient account to book and manage clinic appointments.'}</p>
       <form noValidate onSubmit={handleSubmit} aria-busy={loading}>
         <fieldset>

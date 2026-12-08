@@ -85,7 +85,7 @@ export default function BookAppointmentPage() {
         <p className="muted">Choose an available doctor and a time that works for you.</p>
       </header>
       {confirmation && <div className="notice success" role="status">
-        Appointment {confirmation.appointmentNo} confirmed. Confirmed fee ₹{confirmation.fee}.{' '}
+        Request {confirmation.appointmentNo} sent for doctor approval. Fee ₹{confirmation.fee}.{' '}
         <Link to={ROUTES.MY_APPOINTMENTS}>Go to My Appointments</Link>
       </div>}
       <form className="booking-layout" onSubmit={handleSubmit} aria-busy={doctorLoading || submitting}>
@@ -136,7 +136,7 @@ export default function BookAppointmentPage() {
           </output></p>
           {error && <p className="notice error" role="alert">{error}</p>}
           <button className="auth-submit" disabled={submitting || !doctor || doctorLoading} type="submit">
-            {submitting ? 'Booking…' : 'Book appointment'}
+            {submitting ? 'Sending request…' : 'Request appointment'}
           </button>
         </div>
       </form>

@@ -1,0 +1,6 @@
+[REMINDER] start [2026-12-08T09:49:26.504Z] MS-0FBB5FFE047D
+[POST] [/api/v1/appointments] [201] [170.8 ms]
+[POST] [/api/v1/appointments] [409] [118.9 ms]
+[POST] [/api/v1/appointments] [201] [192.9 ms]
+[POST] [/api/v1/appointments] [201] [186.6 ms]
+[REMINDER] done [2026-12-08T09:49:28.514Z] MS-0FBB5FFE047D

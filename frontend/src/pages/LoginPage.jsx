@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import FormField from '../components/FormField.jsx'
-import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import { useAuth } from '../context/useAuth.js'
 import { API, ROLE_HOME, ROUTES } from '../config/urls.js'
 
@@ -19,6 +18,8 @@ export default function LoginPage({ role = 'patient' }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const identifierLabel = role === 'admin' ? 'Administrator username' : 'Email address'
+  const patient = role === 'patient'
+  const FormTitle = patient ? 'h2' : 'h1'
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -51,15 +52,26 @@ export default function LoginPage({ role = 'patient' }) {
   }
 
   return (
-    <section className="login-layout" aria-labelledby="login-title">
-      <aside className="login-intro">
-        <p className="auth-brand">MediSlot</p>
-        <h2>Your clinic appointments in one place</h2>
-        <p>Book an in-person or video visit and keep track of your upcoming appointments.</p>
-      </aside>
+    <section className={'login-layout' + (patient ? ' landing-layout' : '')} aria-labelledby={patient ? 'landing-title' : 'login-title'}>
+      {patient ? (
+        <div className="login-intro landing-intro">
+          <h1 id="landing-title">Clinic appointments, on your schedule.</h1>
+          <p>Choose an in-person or video visit. Your doctor reviews the request, and you can follow its status online.</p>
+          <Link to={ROUTES.SIGNUP} className="landing-cta">Create a patient account</Link>
+          <p className="landing-staff">
+            <Link to={ROUTES.DOCTOR_LOGIN}>Doctor sign in</Link>
+            <Link to={ROUTES.ADMIN_LOGIN}>Administrator sign in</Link>
+          </p>
+        </div>
+      ) : (
+        <aside className="login-intro">
+          <p className="auth-brand">MediSlot</p>
+          <h2>{role === 'doctor' ? 'Manage your clinic visits' : 'Manage the clinic'}</h2>
+          <Link to={ROUTES.LOGIN}>Back to MediSlot</Link>
+        </aside>
+      )}
       <div className="panel login-panel">
-        <h1 id="login-title">{titles[role]}</h1>
-        <AuthRoleNav />
+        <FormTitle id="login-title">{titles[role]}</FormTitle>
         {state?.message && <p className="notice success" role="status">{state.message}</p>}
         <form noValidate onSubmit={handleSubmit} aria-busy={loading}>
           <FormField id="login-email" label={identifierLabel} autoComplete="username"

@@ -49,6 +49,7 @@ export const API = {
   BOOK_APPOINTMENT: '/appointments',
   CANCEL_APPOINTMENT: (id) => '/appointments/' + encodeURIComponent(id) + '/cancel',
   UPDATE_STATUS: (id) => '/appointments/' + encodeURIComponent(id) + '/status',
+  REVIEW_BOOKING: (id) => '/appointments/' + encodeURIComponent(id) + '/approval',
   UPDATE_DOCTOR: (id) => '/doctors/' + encodeURIComponent(id),
   DOCTOR_PROFILE: '/doctor/profile',
   DOCTOR_APPOINTMENTS: '/doctor/appointments',

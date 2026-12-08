@@ -6,6 +6,7 @@ const { Appointment, activeStatuses } = require('../models/Appointment');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
+const appointmentEvents = require('../events/appointmentEvents');
 
 const router = express.Router();
 const doctorDetails = { path: 'doctorId', select: 'name specialization' };
@@ -27,7 +28,10 @@ router.post('/', authGuard, authorize('patient'), validateAppointment, async (re
   const fee = visitType === 'video' ? Math.round(doctor.consultationFee * 0.8) : doctor.consultationFee;
   const appointment = await Appointment.create({
     appointmentNo: 'MS-' + randomBytes(6).toString('hex').toUpperCase(),
-    patientId: req.user.id, doctorId, date, timeSlot, visitType, fee, status: 'booked',
+    patientId: req.user.id, doctorId, date, timeSlot, visitType, fee, status: 'booked', bookingApproval: 'pending',
+  });
+  appointmentEvents.emit('appointment-booked', {
+    appointmentNo: appointment.appointmentNo, doctorName: doctor.name, date: appointment.date, timeSlot,
   });
   res.status(201).json({ success: true, appointment });
 });
@@ -52,6 +56,26 @@ router.patch('/:id/cancel', authGuard, async (req, res) => {
   res.json({ success: true, appointment: updated, message: 'Appointment cancelled.' });
 });
 
+router.patch('/:id/approval', authGuard, authorize('doctor'), async (req, res) => {
+  const { id } = req.params;
+  const { bookingApproval } = req.body ?? {};
+  if (!isObjectIdOrHexString(id) || !['approved', 'rejected'].includes(bookingApproval)) {
+    return res.status(400).json({ success: false, message: 'Choose approve or decline for a valid appointment.' });
+  }
+  const appointment = await Appointment.findById(id).select('doctorId');
+  if (!appointment) return res.status(404).json({ success: false, message: 'Appointment not found.' });
+  if (!req.user.doctorId?.equals(appointment.doctorId)) {
+    return res.status(403).json({ success: false, message: 'You can review only your assigned requests.' });
+  }
+  const updates = bookingApproval === 'rejected' ? { bookingApproval, status: 'cancelled' } : { bookingApproval };
+  const updated = await Appointment.findOneAndUpdate(
+    { _id: id, doctorId: req.user.doctorId, status: 'booked', bookingApproval: 'pending' },
+    updates, { returnDocument: 'after', runValidators: true },
+  );
+  if (!updated) return res.status(409).json({ success: false, message: 'This booking is no longer awaiting approval.' });
+  res.json({ success: true, appointment: updated });
+});
+
 router.patch('/:id/status', authGuard, authorize('doctor'), async (req, res) => {
   const { id } = req.params;
   const { status } = req.body ?? {};
@@ -63,11 +87,18 @@ router.patch('/:id/status', authGuard, authorize('doctor'), async (req, res) => 
   if (!req.user.doctorId?.equals(appointment.doctorId)) {
     return res.status(403).json({ success: false, message: 'You can update only your assigned appointments.' });
   }
+  if (appointment.bookingApproval !== 'approved') {
+    return res.status(400).json({ success: false, message: 'Approve the booking before updating its status.' });
+  }
   if (nextStatus.get(appointment.status) !== status) {
     return res.status(400).json({ success: false, message: 'That status transition is not allowed.' });
   }
   const updated = await Appointment.findOneAndUpdate(
-    { _id: id, doctorId: req.user.doctorId, status: appointment.status }, { status }, { returnDocument: 'after', runValidators: true },
+    {
+      _id: id, doctorId: req.user.doctorId, status: appointment.status,
+      $or: [{ bookingApproval: 'approved' }, { bookingApproval: { $exists: false } }],
+    },
+    { status }, { returnDocument: 'after', runValidators: true },
   );
   if (!updated) {
     return res.status(400).json({ success: false, message: 'The appointment status changed. Refresh before trying again.' });

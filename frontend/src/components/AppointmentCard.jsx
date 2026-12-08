@@ -7,9 +7,10 @@ const statusColors = {
 }
 
 export default function AppointmentCard({
-  appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel, cancelling = false,
+  appointmentNo, doctorName, date, timeSlot, visitType, status, bookingApproval, fee, onCancel, cancelling = false,
 }) {
   const [year, month, day] = date.slice(0, 10).split('-')
+  const awaiting = status === 'booked' && bookingApproval === 'pending'
 
   return (
     <article className="appointment-card">
@@ -18,7 +19,9 @@ export default function AppointmentCard({
           <h2>{doctorName}</h2>
           <p className="muted">Appointment {appointmentNo}</p>
         </div>
-        <span className="badge" style={statusColors[status]}>{status}</span>
+        <span className="badge" style={statusColors[awaiting ? 'in-consultation' : status]}>
+          {awaiting ? 'Awaiting approval' : bookingApproval === 'rejected' ? 'Declined' : status}
+        </span>
       </div>
       <dl className="appointment-details">
         <div><dt>Date</dt><dd><time dateTime={date}>{day}/{month}/{year}</time></dd></div>

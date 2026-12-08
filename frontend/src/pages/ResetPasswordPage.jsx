@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import { API, ROUTES } from '../config/urls.js'
-import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import FormField from '../components/FormField.jsx'
 import { passwordError } from '../validation.js'
 
@@ -41,7 +40,6 @@ export default function ResetPasswordPage() {
   return (
     <section className="panel recovery-panel">
       <h1>Reset your password</h1>
-      <AuthRoleNav />
       <p className="muted">Use the link sent to your account email to set a new password.</p>
       <p className="muted">Password recovery requires email delivery, which is pending for this build.</p>
       {!token && <p className="notice error" role="alert">A password reset link is required.</p>}

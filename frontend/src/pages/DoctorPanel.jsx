@@ -29,6 +29,9 @@ export default function DoctorPanel() {
   }
 
   const onAdvance = (id, status) => update(API.UPDATE_STATUS(id), { status }, 'Appointment status updated.')
+  const onReview = (id, bookingApproval) => update(
+    API.REVIEW_BOOKING(id), { bookingApproval }, bookingApproval === 'approved' ? 'Appointment approved.' : 'Appointment declined.',
+  )
 
   return (
     <section className="dashboard">
@@ -54,12 +57,12 @@ export default function DoctorPanel() {
         <section className="panel" id={SECTIONS.APPOINTMENTS}>
           <h2>Today's appointments</h2>
           <AppointmentTable appointments={appointments.filter((item) => item.date.slice(0, 10) === today)}
-            onAdvance={onAdvance} pending={pending} />
+            onAdvance={onAdvance} onReview={onReview} pending={pending} />
         </section>
         <section className="panel">
           <h2>Upcoming appointments</h2>
           <AppointmentTable appointments={appointments.filter((item) => item.date.slice(0, 10) > today)}
-            onAdvance={onAdvance} pending={pending} />
+            onAdvance={onAdvance} onReview={onReview} pending={pending} />
         </section>
       </>}
     </section>

@@ -9,10 +9,11 @@ const { Appointment } = require('./models/Appointment');
 const requestLogger = require('./middleware/requestLogger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { frontendOrigin } = require('./middleware/session');
+const registerReminderListener = require('./listeners/reminderListener');
 
 const app = express();
 app.use(requestLogger);
-app.use(cors({ origin: frontendOrigin, credentials: true }));
+app.use(cors({ origin: frontendOrigin, credentials: true, exposedHeaders: ['X-Cache'] }));
 app.use(express.json());
 
 app.get('/api/v1/health', (req, res) => {
@@ -46,6 +47,7 @@ async function start() {
     { approvalStatus: { $exists: false } }, { $set: { approvalStatus: 'approved' } }, { timestamps: false },
   );
   console.log(`MongoDB ping succeeded for ${mongoose.connection.name}.`);
+  registerReminderListener();
   await new Promise((resolve, reject) => {
     app.listen(port, (error) => error ? reject(error) : resolve());
   });

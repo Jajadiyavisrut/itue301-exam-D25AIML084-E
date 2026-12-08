@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
+const { invalidateDoctors } = require('../doctorCache');
 const authGuard = require('../middleware/authGuard');
 const { cookieName, cookieOptions, requireTrustedOrigin } = require('../middleware/session');
 const { validBcryptInput, strongPassword } = require('../passwordPolicy');
@@ -56,6 +57,7 @@ router.post('/doctor/register', async (req, res) => {
     });
     await user.save({ session });
   });
+  invalidateDoctors();
 
   res.status(201).json({ success: true, approvalStatus: 'pending', message: 'Your doctor application is pending review.' });
 });

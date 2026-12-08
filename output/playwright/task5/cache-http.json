@@ -1,0 +1,26 @@
+{
+  "client": "Automated Node.js HTTP requests to isolated MediSlot with live MongoDB Atlas",
+  "samples": [
+    {
+      "miss": 48.06,
+      "hit": 1.2
+    },
+    {
+      "miss": 47.2,
+      "hit": 0.89
+    },
+    {
+      "miss": 210.28,
+      "hit": 0.78
+    }
+  ],
+  "averages": {
+    "miss": 101.85,
+    "hit": 0.96
+  },
+  "ttl": {
+    "waitedMs": 61330,
+    "afterExpiry": "MISS",
+    "nextRequest": "HIT"
+  }
+}
