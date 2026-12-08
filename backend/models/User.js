@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true, select: false },
   phone: { type: String, match: /^\d{10}$/ },
   role: { type: String, enum: ['patient', 'doctor', 'admin'], default: 'patient' },
+  archivedAt: Date,
   doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', unique: true, sparse: true },
 }, { collection: 'User', timestamps: true });
 

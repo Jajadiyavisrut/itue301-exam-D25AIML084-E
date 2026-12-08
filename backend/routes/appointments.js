@@ -7,6 +7,7 @@ const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
 const appointmentEvents = require('../events/appointmentEvents');
+const { slotsFor } = require('../workingHours');
 
 const router = express.Router();
 const doctorDetails = { path: 'doctorId', select: 'name specialization' };
@@ -19,8 +20,11 @@ const nextStatus = new Map([
 router.post('/', authGuard, authorize('patient'), validateAppointment, async (req, res) => {
   const { doctorId, date, timeSlot, visitType } = req.booking;
   const doctor = await Doctor.findById(doctorId);
-  if (!doctor?.isAvailable || doctor.approvalStatus !== 'approved') {
+  if (!doctor?.isAvailable || doctor.approvalStatus !== 'approved' || doctor.archivedAt) {
     return res.status(400).json({ success: false, message: 'This doctor is unavailable for booking.' });
+  }
+  if (!slotsFor(doctor.workingHours).includes(timeSlot)) {
+    return res.status(400).json({ success: false, message: 'Choose a slot within this doctor’s current booking hours.' });
   }
   const occupied = await Appointment.exists({ doctorId, date, timeSlot, status: { $in: activeStatuses } });
   if (occupied) return res.status(409).json({ success: false, message: 'This time slot is already booked.' });

@@ -55,6 +55,7 @@ export const API = {
   DOCTOR_APPOINTMENTS: '/doctor/appointments',
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_USERS: '/admin/users',
+  ADMIN_REMOVE_USER: (id) => '/admin/users/' + encodeURIComponent(id),
   ADMIN_DOCTORS: '/admin/doctors',
   ADMIN_APPOINTMENTS: '/admin/appointments',
   ADMIN_UPDATE_DOCTOR: (id) => '/admin/doctors/' + encodeURIComponent(id),

@@ -15,10 +15,14 @@ module.exports = async function authGuard(req, res, next) {
   } catch {
     return res.status(401).json({ success: false, message: 'Your session is invalid or expired. Sign in again.' });
   }
-  const user = await User.findById(id).select('name email role doctorId');
+  const user = await User.findOne({ _id: id, archivedAt: null }).select('name email role doctorId');
   if (!user) return res.status(401).json({ success: false, message: 'Your account is unavailable. Sign in again.' });
-  if (user.role === 'doctor' && (!user.doctorId || !await Doctor.exists({ _id: user.doctorId, approvalStatus: 'approved' }))) {
-    return res.status(403).json({ success: false, message: 'An approved doctor account is required.' });
+  if (user.role === 'doctor') {
+    const doctor = user.doctorId && await Doctor.findOne({ _id: user.doctorId, archivedAt: null }).select('approvalStatus');
+    if (!doctor) return res.status(401).json({ success: false, message: 'Your doctor account is unavailable.' });
+    if (doctor.approvalStatus !== 'approved') {
+      return res.status(403).json({ success: false, message: 'An approved doctor account is required.' });
+    }
   }
   req.user = user;
   if (!authorization && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {

@@ -4,7 +4,6 @@ import { apiRequest } from '../api.js'
 import { useAuth } from '../context/useAuth.js'
 import { API, ROUTES } from '../config/urls.js'
 
-const timeSlots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30']
 const isAvailable = (doctor) => (doctor.isAvailable ?? doctor.available) === true
 
 function today() {
@@ -45,6 +44,7 @@ export default function BookAppointmentPage() {
   }, [expireSession])
 
   const doctor = doctors.find((entry) => entry._id === doctorId)
+  const timeSlots = doctor?.timeSlots ?? []
   const payableFee = doctor
     ? (visitType === 'video' ? Math.round(doctor.consultationFee * 0.8) : doctor.consultationFee)
     : null
@@ -96,7 +96,10 @@ export default function BookAppointmentPage() {
           {!doctorLoading && !doctorError && !doctors.some(isAvailable) && <p className="muted">No doctors are currently available.</p>}
           <label htmlFor="doctor">Doctor</label>
           <select id="doctor" required disabled={doctorLoading || !!doctorError} value={doctorId}
-            onChange={(event) => setDoctorId(event.target.value)}>
+            onChange={(event) => {
+              setDoctorId(event.target.value)
+              setTimeSlot('')
+            }}>
             <option value="">Select a doctor</option>
             {doctors.map((entry) => <option key={entry._id} value={entry._id} disabled={!isAvailable(entry)}>
               {entry.name} · {entry.specialization} · ₹{entry.consultationFee} · {isAvailable(entry) ? 'Available' : 'Unavailable'}
@@ -110,7 +113,7 @@ export default function BookAppointmentPage() {
             </div>
             <div>
               <label htmlFor="time-slot">Time slot</label>
-              <select id="time-slot" required value={timeSlot} onChange={(event) => setTimeSlot(event.target.value)}>
+              <select id="time-slot" required disabled={!timeSlots.length} value={timeSlot} onChange={(event) => setTimeSlot(event.target.value)}>
                 <option value="">Select a time</option>
                 {timeSlots.map((slot) => <option key={slot}>{slot}</option>)}
               </select>

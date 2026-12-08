@@ -5,12 +5,16 @@ import { API, SECTIONS } from '../config/urls.js'
 import { useDashboardData } from '../useDashboardData.js'
 
 const paths = [API.DOCTOR_PROFILE, API.DOCTOR_APPOINTMENTS]
+const halfHours = Array.from({ length: 48 }, (_, index) =>
+  String(Math.floor(index / 2)).padStart(2, '0') + (index % 2 ? ':30' : ':00'))
+const closingTimes = [...halfHours.slice(1), '24:00']
 
 export default function DoctorPanel() {
   const { data, error, refresh, expireSession } = useDashboardData(paths)
   const [pending, setPending] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [doctor, appointmentResponse] = data ? [data[0].doctor, data[1]] : []
+  const hours = doctor?.workingHours ?? { start: '09:00', end: '13:00' }
   const appointments = appointmentResponse?.appointments ?? []
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date()))
 
@@ -33,6 +37,18 @@ export default function DoctorPanel() {
     API.REVIEW_BOOKING(id), { bookingApproval }, bookingApproval === 'approved' ? 'Appointment approved.' : 'Appointment declined.',
   )
 
+  function saveHours(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const start = fields.get('start')
+    const end = fields.get('end')
+    if (start >= end) {
+      setFeedback({ error: true, message: 'Closing time must be later than opening time.' })
+      return
+    }
+    update(API.UPDATE_DOCTOR(doctor._id), { workingHours: { start, end } }, 'Booking hours updated.')
+  }
+
   return (
     <section className="dashboard">
       <h1>Doctor dashboard</h1>
@@ -53,6 +69,23 @@ export default function DoctorPanel() {
               {doctor.isAvailable ? 'Mark unavailable' : 'Mark available'}
             </button>
           </div>
+          <form onSubmit={saveHours} key={hours.start + hours.end}>
+            <div className="field-row">
+              <div>
+                <label htmlFor="doctor-opening">Opening time</label>
+                <select id="doctor-opening" name="start" defaultValue={hours.start} disabled={pending}>
+                  {halfHours.map(time => <option key={time}>{time}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="doctor-closing">Closing time</label>
+                <select id="doctor-closing" name="end" defaultValue={hours.end} disabled={pending}>
+                  {closingTimes.map(time => <option key={time}>{time}</option>)}
+                </select>
+              </div>
+            </div>
+            <button type="submit" disabled={pending}>Save booking hours</button>
+          </form>
         </section>
         <section className="panel" id={SECTIONS.APPOINTMENTS}>
           <h2>Today's appointments</h2>

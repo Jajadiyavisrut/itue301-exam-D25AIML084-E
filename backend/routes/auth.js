@@ -69,12 +69,13 @@ const signIn = (requiredRole) => async (req, res) => {
   if (!address || !validBcryptInput(password)) return invalidCredentials();
 
   const lookup = emailPattern.test(address) ? { email: address } : { username: address, role: 'admin' };
-  const user = await User.findOne(lookup).select('+password');
+  const user = await User.findOne({ ...lookup, archivedAt: null }).select('+password');
   if (!user || (requiredRole && user.role !== requiredRole) || !await bcrypt.compare(password, user.password)) {
     return invalidCredentials();
   }
   if (user.role === 'doctor') {
-    const doctor = await Doctor.findById(user.doctorId).select('approvalStatus');
+    const doctor = await Doctor.findById(user.doctorId).select('approvalStatus archivedAt');
+    if (doctor?.archivedAt) return invalidCredentials();
     if (doctor?.approvalStatus !== 'approved') {
       const approvalStatus = doctor?.approvalStatus ?? 'pending';
       const message = approvalStatus === 'rejected' ? 'Your doctor application was rejected.' : 'Your doctor application is pending review.';

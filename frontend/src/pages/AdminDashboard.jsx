@@ -41,6 +41,12 @@ export default function AdminDashboard() {
     if (created) form.reset()
   }
 
+  function removeAccount(path, name, type) {
+    if (window.confirm('Remove ' + name + '? Existing appointments will be kept.')) {
+      update(path, 'DELETE', undefined, type + ' removed.')
+    }
+  }
+
   const stats = data?.[0].stats
   const doctors = data?.[1].doctors ?? []
   const pendingDoctors = doctors.filter((doctor) => doctor.approvalStatus === 'pending')
@@ -97,9 +103,13 @@ export default function AdminDashboard() {
                 <td>{doctor.approvalStatus}</td>
                 <td>{doctor.approvalStatus === 'approved' && <span className={'badge ' + (doctor.isAvailable ? 'status-completed' : 'status-cancelled')}>
                   {doctor.isAvailable ? 'Available' : 'Unavailable'}</span>}</td>
-                <td>{doctor.approvalStatus === 'approved' && <button className="secondary" type="button" disabled={pending}
+                <td><div className="dashboard-actions">{doctor.approvalStatus === 'approved' && <button className="secondary" type="button" disabled={pending}
                   onClick={() => update(API.ADMIN_UPDATE_DOCTOR(doctor._id), 'PATCH', { isAvailable: !doctor.isAvailable }, 'Availability updated.')}>
-                  {doctor.isAvailable ? 'Mark unavailable' : 'Mark available'}</button>}</td>
+                  {doctor.isAvailable ? 'Mark unavailable' : 'Mark available'}</button>}
+                  <button className="secondary" type="button" disabled={pending}
+                    aria-label={'Remove doctor ' + doctor.name}
+                    onClick={() => removeAccount(API.ADMIN_UPDATE_DOCTOR(doctor._id), doctor.name, 'Doctor')}>Remove</button>
+                </div></td>
               </tr>)}</tbody>
             </table>
           </div> : <p className="muted">No doctor profiles yet.</p>}
@@ -108,9 +118,13 @@ export default function AdminDashboard() {
           <h2>Patients</h2>
           {data[2].users.length ? <div className="table-scroll" role="region" aria-label="Patients table" tabIndex="0">
             <table>
-              <thead><tr><th>Patient</th><th>Email</th><th>Phone</th></tr></thead>
+              <thead><tr><th>Patient</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead>
               <tbody>{data[2].users.map((user) => <tr key={user._id}><th scope="row">{user.name}</th>
-                <td>{user.email}</td><td>{user.phone ?? '—'}</td></tr>)}</tbody>
+                <td>{user.email}</td><td>{user.phone ?? '—'}</td>
+                <td><button className="secondary" type="button" disabled={pending}
+                  aria-label={'Remove patient ' + user.name}
+                  onClick={() => removeAccount(API.ADMIN_REMOVE_USER(user._id), user.name, 'Patient')}>Remove</button></td>
+              </tr>)}</tbody>
             </table>
           </div> : <p className="muted">No patients yet.</p>}
         </section>
