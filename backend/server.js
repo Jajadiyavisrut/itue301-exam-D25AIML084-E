@@ -42,6 +42,9 @@ async function start() {
   });
   await mongoose.connection.db.command({ ping: 1 });
   await Promise.all([User.init(), Doctor.init(), Appointment.init()]);
+  await Doctor.updateMany(
+    { approvalStatus: { $exists: false } }, { $set: { approvalStatus: 'approved' } }, { timestamps: false },
+  );
   console.log(`MongoDB ping succeeded for ${mongoose.connection.name}.`);
   await new Promise((resolve, reject) => {
     app.listen(port, (error) => error ? reject(error) : resolve());

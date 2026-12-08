@@ -8,7 +8,7 @@ const router = express.Router();
 const fields = 'name specialization consultationFee isAvailable';
 
 router.get('/', async (req, res) => {
-  const doctors = await Doctor.find().select(fields).sort({ name: 1 });
+  const doctors = await Doctor.find({ approvalStatus: 'approved' }).select(fields).sort({ name: 1 });
   res.json({ success: true, doctors });
 });
 
@@ -21,9 +21,10 @@ async function updateAvailability(req, res) {
   if (req.user.role === 'doctor' && !req.user.doctorId?.equals(id)) {
     return res.status(403).json({ success: false, message: 'You can change only your own availability.' });
   }
-  const doctor = await Doctor.findByIdAndUpdate(id, { isAvailable }, { returnDocument: 'after', runValidators: true })
-    .select(fields);
-  if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found.' });
+  const doctor = await Doctor.findOneAndUpdate(
+    { _id: id, approvalStatus: 'approved' }, { isAvailable }, { returnDocument: 'after', runValidators: true },
+  ).select(fields);
+  if (!doctor) return res.status(404).json({ success: false, message: 'Approved doctor profile not found.' });
   res.json({ success: true, doctor });
 }
 

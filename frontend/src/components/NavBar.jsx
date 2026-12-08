@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
-import { ROLE_HOME, ROUTES, SECTIONS } from '../config/urls.js'
+import { ROLE_HOME, ROLE_LOGIN, ROUTES, SECTIONS } from '../config/urls.js'
 
 const links = {
   patient: [
@@ -31,7 +31,7 @@ export default function NavBar() {
     setError('')
     try {
       await logout()
-      navigate(ROUTES.LOGIN, { replace: true })
+      navigate(ROLE_LOGIN[role] ?? ROUTES.LOGIN, { replace: true })
     } catch (failure) {
       setError(failure.message)
     } finally {

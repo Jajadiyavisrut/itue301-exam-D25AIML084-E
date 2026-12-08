@@ -7,13 +7,16 @@ function errorHandler(error, req, res, next) {
   if (error.code === 11000) {
     const fields = error.keyPattern ?? {};
     const message = fields.email ? 'An account with that email already exists.'
-      : fields.doctorId ? 'This time slot is already booked.'
-        : 'A record with those details already exists.';
+      : fields.medicalRegistrationNo ? 'That medical registration number is already registered.'
+        : fields.timeSlot ? 'This time slot is already booked.'
+          : 'A record with those details already exists.';
     return res.status(409).json({ success: false, message });
   }
   if (error.name === 'ValidationError') {
-    const fields = Object.keys(error.errors);
-    return res.status(400).json({ success: false, message: `Please check: ${fields.join(', ')}.` });
+    const rules = { required: 'is required', enum: 'is not an allowed option', regexp: 'has an invalid format', maxlength: 'is too long', min: 'is below the minimum', max: 'exceeds the maximum' };
+    const errors = Object.entries(error.errors).map(([field, detail]) =>
+      `${field} ${rules[detail.kind] ?? 'is invalid'}.`);
+    return res.status(400).json({ success: false, message: errors.join(' '), errors });
   }
   if (error.name === 'CastError' || error.type === 'entity.parse.failed') {
     return res.status(400).json({ success: false, message: 'The request contains an invalid value.' });

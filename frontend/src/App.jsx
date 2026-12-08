@@ -9,6 +9,7 @@ import MyAppointmentsPage from './pages/MyAppointmentsPage.jsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
 import PatientDashboard from './pages/PatientDashboard.jsx'
+import DoctorApprovalPage from './pages/DoctorApprovalPage.jsx'
 import { ROUTES } from './config/urls.js'
 import './App.css'
 
@@ -23,6 +24,10 @@ function App() {
         <Routes>
           <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           <Route path={ROUTES.SIGNUP} element={<SignupPage />} />
+          <Route path={ROUTES.DOCTOR_LOGIN} element={<LoginPage key="doctor" role="doctor" />} />
+          <Route path={ROUTES.DOCTOR_SIGNUP} element={<SignupPage key="doctor" role="doctor" />} />
+          <Route path={ROUTES.DOCTOR_PENDING} element={<DoctorApprovalPage />} />
+          <Route path={ROUTES.ADMIN_LOGIN} element={<LoginPage key="admin" role="admin" />} />
           <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
           <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
           <Route element={<ProtectedRoute requiredRole="patient" />}>

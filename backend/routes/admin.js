@@ -1,4 +1,5 @@
 const express = require('express');
+const { isObjectIdOrHexString } = require('mongoose');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
 const { Appointment } = require('../models/Appointment');
@@ -44,10 +45,28 @@ router.post('/doctors', async (req, res) => {
     || typeof isAvailable !== 'boolean') {
     return res.status(400).json({ success: false, message: 'Enter a doctor name, specialization, and a fee between ₹100 and ₹5,000.' });
   }
-  const doctor = await Doctor.create({ name, specialization, consultationFee, isAvailable });
+  const doctor = await Doctor.create({ name, specialization, consultationFee, isAvailable, approvalStatus: 'approved' });
   res.status(201).json({ success: true, doctor });
 });
 
 router.patch('/doctors/:id', updateAvailability);
+
+router.patch('/doctors/:id/approval', async (req, res) => {
+  const { id } = req.params;
+  const { approvalStatus } = req.body ?? {};
+  if (!isObjectIdOrHexString(id) || !['approved', 'rejected'].includes(approvalStatus)) {
+    return res.status(400).json({ success: false, message: 'Choose approve or reject for a valid doctor profile.' });
+  }
+  const doctor = await Doctor.findOneAndUpdate(
+    { _id: id, approvalStatus: 'pending' },
+    { approvalStatus },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (doctor) return res.json({ success: true, doctor });
+  if (!await Doctor.exists({ _id: id })) {
+    return res.status(404).json({ success: false, message: 'Doctor profile not found.' });
+  }
+  res.status(409).json({ success: false, message: 'This application has already been reviewed.' });
+});
 
 module.exports = router;

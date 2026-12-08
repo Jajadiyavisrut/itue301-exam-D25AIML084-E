@@ -1,0 +1,11 @@
+Patient login: http://localhost:5173/
+Patient signup: http://localhost:5173/signup
+Patient dashboard: http://localhost:5173/patient/dashboard
+
+Doctor login: http://localhost:5173/doctor/login
+Doctor signup: http://localhost:5173/doctor/signup
+Doctor approval status: http://localhost:5173/doctor/pending
+Doctor dashboard: http://localhost:5173/doctor
+
+Admin login: http://localhost:5173/admin/login
+Admin dashboard: http://localhost:5173/admin

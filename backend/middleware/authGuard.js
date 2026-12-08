@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { isObjectIdOrHexString } = require('mongoose');
 const User = require('../models/User');
+const Doctor = require('../models/Doctor');
 const { cookieToken, requireTrustedOrigin } = require('./session');
 
 module.exports = async function authGuard(req, res, next) {
@@ -16,6 +17,9 @@ module.exports = async function authGuard(req, res, next) {
   }
   const user = await User.findById(id).select('name email role doctorId');
   if (!user) return res.status(401).json({ success: false, message: 'Your account is unavailable. Sign in again.' });
+  if (user.role === 'doctor' && (!user.doctorId || !await Doctor.exists({ _id: user.doctorId, approvalStatus: 'approved' }))) {
+    return res.status(403).json({ success: false, message: 'An approved doctor account is required.' });
+  }
   req.user = user;
   if (!authorization && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     return requireTrustedOrigin(req, res, next);

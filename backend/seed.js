@@ -20,7 +20,7 @@ async function seedDoctors() {
       const now = new Date();
       await Doctor.updateOne(
         { _id: id },
-        { $setOnInsert: { ...doctor, createdAt: now, updatedAt: now } },
+        { $setOnInsert: { ...doctor, approvalStatus: 'approved', createdAt: now, updatedAt: now } },
         { upsert: true, timestamps: false, runValidators: true },
       );
     }

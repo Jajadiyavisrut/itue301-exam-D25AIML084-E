@@ -1,18 +1,24 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../api.js'
-import { API, ROUTES } from '../config/urls.js'
+import { API, ROLE_LOGIN, ROUTES } from '../config/urls.js'
 import FormField from '../components/FormField.jsx'
+import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import { isEmail, passwordError } from '../validation.js'
 
-export default function SignupPage() {
+export default function SignupPage({ role = 'patient' }) {
+  const doctor = role === 'doctor'
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', email: '', confirmEmail: '', phone: '', password: '', confirmPassword: '' })
+  const [form, setForm] = useState({
+    name: '', email: '', confirmEmail: '', phone: '', password: '', confirmPassword: '',
+    specialization: '', medicalRegistrationNo: '', consultationFee: '',
+  })
   const [touched, setTouched] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const { name, email, confirmEmail, phone, password, confirmPassword } = form
+  const fee = Number(form.consultationFee)
   const fields = {
     name: !name.trim() && 'Enter your full name.',
     email: !isEmail(email) && 'Enter a valid email address.',
@@ -20,6 +26,12 @@ export default function SignupPage() {
     phone: !/^\d{10}$/.test(phone) && 'Enter exactly 10 digits.',
     password: passwordError(password),
     confirmPassword: (!confirmPassword || password !== confirmPassword) && 'Passwords must match.',
+    ...(doctor && {
+      specialization: !form.specialization.trim() && 'Enter your specialization.',
+      medicalRegistrationNo: (!form.medicalRegistrationNo.trim() || form.medicalRegistrationNo.trim().length > 100)
+        && 'Enter a medical registration number of up to 100 characters.',
+      consultationFee: (!Number.isFinite(fee) || fee < 100 || fee > 5000) && 'Enter a fee between ₹100 and ₹5,000.',
+    }),
   }
   const invalid = Object.values(fields).some(Boolean)
 
@@ -30,10 +42,19 @@ export default function SignupPage() {
 
     setLoading(true)
     try {
-      const result = await apiRequest(API.REGISTER, {
-        method: 'POST', body: { name: name.trim(), email: email.trim(), phone, password },
+      const result = await apiRequest(doctor ? API.DOCTOR_REGISTER : API.REGISTER, {
+        method: 'POST', body: {
+          name: name.trim(), email: email.trim(), phone, password,
+          ...(doctor && {
+            specialization: form.specialization.trim(),
+            medicalRegistrationNo: form.medicalRegistrationNo.trim(),
+            consultationFee: fee,
+          }),
+        },
       })
-      navigate(ROUTES.LOGIN, { replace: true, state: { message: result?.message || 'Account created. Sign in to continue.' } })
+      navigate(doctor ? ROUTES.DOCTOR_PENDING : ROUTES.LOGIN, {
+        replace: true, state: { message: result.message, approvalStatus: result.approvalStatus },
+      })
     } catch (failure) {
       setError(failure.status === 404 ? 'Registration is unavailable until the authentication API is connected.' : failure.message)
     } finally {
@@ -51,8 +72,9 @@ export default function SignupPage() {
 
   return (
     <section className="panel signup-panel">
-      <h1>Create your account</h1>
-      <p className="muted">Create a patient account to book and manage clinic appointments.</p>
+      <h1>{doctor ? 'Apply as a doctor' : 'Create your account'}</h1>
+      <AuthRoleNav />
+      <p className="muted">{doctor ? 'An administrator will review your professional details.' : 'Create a patient account to book and manage clinic appointments.'}</p>
       <form noValidate onSubmit={handleSubmit} aria-busy={loading}>
         <fieldset>
           <legend>Contact information</legend>
@@ -63,6 +85,14 @@ export default function SignupPage() {
             <FormField label="Confirm email address" type="email" {...field('confirmEmail')} />
           </div>
         </fieldset>
+        {doctor && <fieldset>
+          <legend>Professional details</legend>
+          <div className="field-row">
+            <FormField label="Specialization" {...field('specialization')} />
+            <FormField label="Medical registration number" {...field('medicalRegistrationNo')} />
+            <FormField label="Consultation fee (₹)" type="number" min="100" max="5000" step="any" {...field('consultationFee')} />
+          </div>
+        </fieldset>}
         <fieldset>
           <legend>Account password</legend>
           <div className="field-row">
@@ -71,9 +101,11 @@ export default function SignupPage() {
           </div>
         </fieldset>
         {error && <p className="notice error" role="alert">{error}</p>}
-        <button disabled={loading || invalid} type="submit">{loading ? 'Creating account…' : 'Create Account'}</button>
+        <button disabled={loading || invalid} type="submit">
+          {loading ? 'Submitting…' : doctor ? 'Submit application' : 'Create Account'}
+        </button>
       </form>
-      <p className="auth-footer">Already have an account? <Link to={ROUTES.LOGIN}>Sign in</Link></p>
+      <p className="auth-footer">Already have an account? <Link to={ROLE_LOGIN[role]}>Sign in</Link></p>
     </section>
   )
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import { API, ROUTES } from '../config/urls.js'
+import AuthRoleNav from '../components/AuthRoleNav.jsx'
 import FormField from '../components/FormField.jsx'
 import { isEmail } from '../validation.js'
 
@@ -36,6 +37,7 @@ export default function ForgotPasswordPage() {
   return (
     <section className="panel recovery-panel">
       <h1>Forgot your password?</h1>
+      <AuthRoleNav />
       <p className="muted">Enter your account email to request a password reset link.</p>
       <p className="muted">Password recovery requires email delivery, which is pending for this build.</p>
       <form noValidate onSubmit={handleSubmit} aria-busy={loading}>

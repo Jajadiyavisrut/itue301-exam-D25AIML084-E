@@ -9,7 +9,7 @@ MediSlot lets patients register, sign in, select a doctor, book an in-person or 
 - Separate sign-in, patient signup, forgot-password, and reset-password pages with field-level validation and password visibility controls.
 - HTTP-only browser sessions restore on refresh. The app returns to sign-in on an authenticated HTTP 401.
 - Doctor selection, visit details, a live fee estimate, and server-confirmed booking details. Appointment cards support combined filters and parent-handled cancellation.
-- Lazy-loaded doctor and admin workspaces. Doctors manage their own availability and appointment statuses. Admins can add doctors and change availability.
+- Lazy-loaded doctor and admin workspaces. Doctors manage their own availability and appointment statuses after approval. Admins can review applications, add doctors, and change availability.
 - Registration, sign-in, doctor data, appointment booking, and cancellation use the live MongoDB-backed API.
 - Password recovery requires a token delivery service and remains unavailable.
 
@@ -131,11 +131,11 @@ Use `localhost` consistently for both processes. A different frontend origin req
 
 The cookie sessions, dedicated dashboards, and administrator tools extend the original examination workflows.
 
-| Role | Route | Features |
-| --- | --- | --- |
-| Patient | `/patient/dashboard` | Personal totals and recent appointments. The existing booking and history routes are `/book` and `/my-appointments`. |
-| Doctor | `/doctor` | Linked profile, availability, today's and upcoming appointments, and forward status updates. |
-| Administrator | `/admin` | Clinic totals, patients and appointments, doctor creation, and availability management. |
+| Role | Sign in | Signup and status | Dashboard |
+| --- | --- | --- | --- |
+| Patient | `/` | `/signup` | `/patient/dashboard`. Booking and history remain at `/book` and `/my-appointments`. |
+| Doctor | `/doctor/login` | `/doctor/signup`, `/doctor/pending` | `/doctor`, for approved doctors |
+| Administrator | `/admin/login` | Private administrator seed | `/admin` |
 
 Frontend routes and API paths are centralized in `frontend/src/config/urls.js`. The API base URL still comes from `VITE_API_URL`.
 
@@ -147,7 +147,15 @@ Set `ADMIN_PASSWORD` privately in `backend/.env` and run the seed once. The defa
 npm.cmd --prefix backend run seed:admin
 ```
 
-Sign in using the administrator username. Patient and doctor users sign in with email. Public registration always creates patients. Provision doctors through a controlled database operation by linking a doctor-role User's `doctorId` to its Doctor document ID. Each doctor profile may be linked to one account. Existing seed profiles retain their data.
+Sign in at `/admin/login` using the administrator username. Patient and doctor users sign in with email. Public administrator signup is unavailable.
+
+## Doctor Approval Workflow
+
+1. Apply at `/doctor/signup` with a specialization, medical registration number, and consultation fee. One Atlas transaction creates the linked User and Doctor records. The profile starts pending and the password is hashed with bcrypt.
+2. An administrator can approve or reject the pending application from **Doctor applications** at `/admin`.
+3. Approved doctors can sign in and manage only their own availability and assigned appointments. Pending or rejected applicants see their decision when they attempt to sign in. Public booking lists include only approved profiles.
+
+Doctor signup requires Atlas or a MongoDB replica set that supports transactions. An approved profile created directly by an administrator or the seed is a booking record. A doctor's ability to sign in comes from a linked account. Existing profiles without an approval field are marked approved at startup to preserve booking availability.
 
 ## API Reference
 
@@ -156,6 +164,8 @@ Sign in using the administrator username. Patient and doctor users sign in with 
 | GET | `/api/v1/health` | Public | Report MongoDB connection status | Live |
 | POST | `/api/v1/auth/register` | Public | Create a patient account | Live |
 | POST | `/api/v1/auth/login` | Public | Return user, role, and access token | Live |
+| POST | `/api/v1/auth/patient/login`, `/api/v1/auth/doctor/login`, `/api/v1/auth/admin/login` | Public | Sign in through a role-specific endpoint | Live |
+| POST | `/api/v1/auth/doctor/register` | Public | Create a pending doctor application and linked account | Live |
 | GET | `/api/v1/doctors` | Public | List doctor names, specializations, fees, and availability | Live |
 | PATCH | `/api/v1/doctors/:id` | Doctor | Set doctor availability | Live |
 | POST | `/api/v1/appointments` | Patient | Book a visit and return the appointment number and confirmed fee | Live |
@@ -168,6 +178,7 @@ Sign in using the administrator username. Patient and doctor users sign in with 
 | GET | `/api/v1/admin/dashboard`, `/api/v1/admin/users`, `/api/v1/admin/doctors`, `/api/v1/admin/appointments` | Admin | Read totals, patients, doctors, and appointments | Live |
 | POST | `/api/v1/admin/doctors` | Admin | Create a doctor profile | Live |
 | PATCH | `/api/v1/admin/doctors/:id` | Admin | Update doctor availability | Live |
+| PATCH | `/api/v1/admin/doctors/:id/approval` | Admin | Decide a pending application with `{"approvalStatus":"approved"}` or `{"approvalStatus":"rejected"}` | Live |
 
 Booking dates use `YYYY-MM-DD` and India clinic calendar days. The server stores dates at midnight UTC and calculates the fee. Doctor write routes enforce ownership through `User.doctorId`. Administrator availability updates share the same validation and update handler.
 
@@ -190,10 +201,17 @@ The global logger records method, path, status, and duration on response complet
 | Collection | Schema and indexes |
 | --- | --- |
 | User | Name, normalized unique email, phone, bcrypt password hash excluded by default, role, optional unique username, and optional unique Doctor reference |
-| Doctor | Name, specialization, consultation fee from ₹100 to ₹5,000, and availability |
+| Doctor | Name, specialization, consultation fee from ₹100 to ₹5,000, availability, optional unique medical registration number, and approval status |
 | Appointment | Patient and doctor references, unique appointment number, UTC date, permitted time slot, visit type, status, and confirmed fee |
 
-All schemas use timestamps. A partial unique index on doctor, date, and time slot prevents double bookings while allowing rebooking after cancellation. The patient/date index supports appointment history.
+All schemas use timestamps. The partial unique `{ doctorId: 1, date: 1, timeSlot: 1 }` index protects non-cancelled slots under concurrent requests. The `{ patientId: 1, date: -1 }` index supports populated patient appointment history in descending date order.
+
+## Booking Business Rules
+
+- Only an approved, available doctor can be booked. The permitted slots are 09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, and 12:30.
+- The server normalizes dates to midnight UTC, uses the doctor's full fee for in-person visits, and uses `Math.round(consultationFee * 0.8)` for video visits. It ignores client-supplied fees and generates a unique appointment number.
+- The patient who owns a booked appointment can cancel it and release the slot. Doctor status advances only from booked to checked-in to in-consultation to completed.
+- The API maps validation and cast failures to HTTP 400 and duplicate keys to HTTP 409. Validation responses use field and rule messages without raw submitted values.
 
 ## Performance Optimization
 
@@ -247,8 +265,17 @@ npm.cmd --prefix frontend run preview
 - Live Chromium tests passed for patient registration and sign-in, seeded doctor data, booking and duplicate rejection, appointment filters, cancellation, invalid-token redirect, doctor sign-in, and logout. Both npm scripts started via `start.py`, which also rejected an occupied port and cleaned up the isolated run.
 - Session enhancement tests against Atlas verified cookie attributes, credentialed CORS, origin rejection on cookie writes, Bearer compatibility, expired credentials, password validation, doctor ownership, and dashboard totals against database counts. The administrator seed preserved the disposable account's bcrypt hash on repeat initialization.
 - Chromium verified confirmation fields, refresh and logout, the three role dashboards, doctor availability and check-in controls, admin doctor creation, live booking and cancellation, and a 390 px admin layout. Production build and lint passed. The default `python start.py` launcher served the updated frontend and backend. Disposable verification records were removed.
+- Task 4 live Atlas checks passed for the three collection names, schema validation, both appointment indexes and the three seeded doctors. Tests verified registration rollback, duplicate email and registration numbers, approval and rejection, cookie and Bearer access, doctor ownership, and safe database error responses.
+- Concurrent requests for the same active slot returned one HTTP 201 and one HTTP 409. Tests also verified UTC persistence, server-calculated fees, cancellation and rebooking, status transitions, and populated patient-specific history in descending date order.
+- Chromium verified doctor signup, pending sign-in rejection, administrator approval, and the approved doctor dashboard with an HTTP-only session. Build and lint passed, and `python start.py` served both default ports. The test used a disposable administrator. The permanent `admin001` account requires `ADMIN_PASSWORD` in `backend/.env`.
 
 ## Screenshots
+
+Task 4 evidence uses live Atlas data and disposable accounts.
+
+- [Doctor application pending approval](output/playwright/task4/01-doctor-pending.png)
+- [Approved doctor dashboard](output/playwright/task4/02-approved-doctor-dashboard.png)
+- [Redacted Atlas appointment and HTTP 400 validation response](output/playwright/task4/03-atlas-appointment-and-validation.png)
 
 Session enhancement screenshots use real Atlas responses with disposable accounts.
 
@@ -295,6 +322,7 @@ For the saved-document screenshot, open `medislot` → `Appointment` in MongoDB 
 - Response-status checks and cancellation with AbortController. [MDN Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch)
 - Credential handling and token-based recovery. [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
 - Session cookie attributes, credentialed origins, and CSRF checks. [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) · [Express CORS](https://expressjs.com/en/resources/middleware/cors/) · [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+- Atomic doctor registration, model validation, and slot uniqueness. [Mongoose transactions](https://mongoosejs.com/docs/transactions.html) · [Mongoose validation](https://mongoosejs.com/docs/validation.html) · [MongoDB partial indexes](https://www.mongodb.com/docs/manual/core/index-partial/)
 - Express error propagation, schemas, partial indexes, token verification, and hashing. [Express](https://expressjs.com/en/guide/error-handling/) · [Mongoose](https://mongoosejs.com/docs/guide.html) · [MongoDB](https://www.mongodb.com/docs/manual/core/index-partial/) · [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) · [bcrypt](https://github.com/kelektiv/node.bcrypt.js)
 
 ## Author

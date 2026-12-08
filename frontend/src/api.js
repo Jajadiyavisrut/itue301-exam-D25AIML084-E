@@ -24,6 +24,7 @@ export async function apiRequest(path, { method = 'GET', body, onUnauthorized, s
       : 'The request failed (HTTP ' + response.status + '). Please try again.')
     const error = new Error(message)
     error.status = response.status
+    error.approvalStatus = data?.approvalStatus
     throw error
   }
   return data

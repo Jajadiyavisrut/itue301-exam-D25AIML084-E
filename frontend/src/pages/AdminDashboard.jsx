@@ -42,6 +42,8 @@ export default function AdminDashboard() {
   }
 
   const stats = data?.[0].stats
+  const doctors = data?.[1].doctors ?? []
+  const pendingDoctors = doctors.filter((doctor) => doctor.approvalStatus === 'pending')
   return (
     <section className="dashboard">
       <h1>Admin dashboard</h1>
@@ -55,6 +57,28 @@ export default function AdminDashboard() {
           ['Booked', stats.booked], ['Completed', stats.completed], ['Cancelled', stats.cancelled],
         ]} />
         <section className="panel" id={SECTIONS.DOCTORS}>
+          <h2>Doctor applications</h2>
+          {pendingDoctors.length ? <div className="table-scroll" role="region" aria-label="Pending doctor applications" tabIndex="0">
+            <table>
+              <thead><tr><th>Doctor</th><th>Specialization</th><th>Registration</th><th>Fee</th><th>Decision</th></tr></thead>
+              <tbody>{pendingDoctors.map((doctor) => <tr key={doctor._id}>
+                <th scope="row">{doctor.name}</th><td>{doctor.specialization}</td>
+                <td>{doctor.medicalRegistrationNo}</td><td>₹{doctor.consultationFee}</td>
+                <td><div className="dashboard-actions">
+                  <button type="button" disabled={pending}
+                    onClick={() => update(API.ADMIN_REVIEW_DOCTOR(doctor._id), 'PATCH', { approvalStatus: 'approved' }, 'Doctor application approved.')}>
+                    Approve
+                  </button>
+                  <button type="button" className="secondary" disabled={pending}
+                    onClick={() => update(API.ADMIN_REVIEW_DOCTOR(doctor._id), 'PATCH', { approvalStatus: 'rejected' }, 'Doctor application rejected.')}>
+                    Reject
+                  </button>
+                </div></td>
+              </tr>)}</tbody>
+            </table>
+          </div> : <p className="muted">No applications are awaiting review.</p>}
+        </section>
+        <section className="panel">
           <h2>Doctors</h2>
           <form onSubmit={addDoctor}>
             <div className="dashboard-form">
@@ -65,16 +89,17 @@ export default function AdminDashboard() {
             </div>
             <button disabled={pending} type="submit">Add doctor</button>
           </form>
-          {data[1].doctors.length ? <div className="table-scroll dashboard-table" role="region" aria-label="Doctor management table" tabIndex="0">
+          {doctors.length ? <div className="table-scroll dashboard-table" role="region" aria-label="Doctor management table" tabIndex="0">
             <table>
-              <thead><tr><th>Doctor</th><th>Specialization</th><th>Fee</th><th>Availability</th><th>Action</th></tr></thead>
-              <tbody>{data[1].doctors.map((doctor) => <tr key={doctor._id}>
+              <thead><tr><th>Doctor</th><th>Specialization</th><th>Fee</th><th>Approval</th><th>Availability</th><th>Action</th></tr></thead>
+              <tbody>{doctors.map((doctor) => <tr key={doctor._id}>
                 <th scope="row">{doctor.name}</th><td>{doctor.specialization}</td><td>₹{doctor.consultationFee}</td>
-                <td><span className={'badge ' + (doctor.isAvailable ? 'status-completed' : 'status-cancelled')}>
-                  {doctor.isAvailable ? 'Available' : 'Unavailable'}</span></td>
-                <td><button className="secondary" type="button" disabled={pending}
+                <td>{doctor.approvalStatus}</td>
+                <td>{doctor.approvalStatus === 'approved' && <span className={'badge ' + (doctor.isAvailable ? 'status-completed' : 'status-cancelled')}>
+                  {doctor.isAvailable ? 'Available' : 'Unavailable'}</span>}</td>
+                <td>{doctor.approvalStatus === 'approved' && <button className="secondary" type="button" disabled={pending}
                   onClick={() => update(API.ADMIN_UPDATE_DOCTOR(doctor._id), 'PATCH', { isAvailable: !doctor.isAvailable }, 'Availability updated.')}>
-                  {doctor.isAvailable ? 'Mark unavailable' : 'Mark available'}</button></td>
+                  {doctor.isAvailable ? 'Mark unavailable' : 'Mark available'}</button>}</td>
               </tr>)}</tbody>
             </table>
           </div> : <p className="muted">No doctor profiles yet.</p>}

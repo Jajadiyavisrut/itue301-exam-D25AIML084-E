@@ -18,7 +18,7 @@ const nextStatus = new Map([
 router.post('/', authGuard, authorize('patient'), validateAppointment, async (req, res) => {
   const { doctorId, date, timeSlot, visitType } = req.booking;
   const doctor = await Doctor.findById(doctorId);
-  if (!doctor?.isAvailable) {
+  if (!doctor?.isAvailable || doctor.approvalStatus !== 'approved') {
     return res.status(400).json({ success: false, message: 'This doctor is unavailable for booking.' });
   }
   const occupied = await Appointment.exists({ doctorId, date, timeSlot, status: { $in: activeStatuses } });

@@ -7,13 +7,23 @@ export const ROUTES = {
   BOOK_APPOINTMENT: '/book',
   MY_APPOINTMENTS: '/my-appointments',
   DOCTOR_DASHBOARD: '/doctor',
+  DOCTOR_LOGIN: '/doctor/login',
+  DOCTOR_SIGNUP: '/doctor/signup',
+  DOCTOR_PENDING: '/doctor/pending',
   ADMIN_DASHBOARD: '/admin',
+  ADMIN_LOGIN: '/admin/login',
 }
 
 export const ROLE_HOME = {
   patient: ROUTES.PATIENT_DASHBOARD,
   doctor: ROUTES.DOCTOR_DASHBOARD,
   admin: ROUTES.ADMIN_DASHBOARD,
+}
+
+export const ROLE_LOGIN = {
+  patient: ROUTES.LOGIN,
+  doctor: ROUTES.DOCTOR_LOGIN,
+  admin: ROUTES.ADMIN_LOGIN,
 }
 
 export const SECTIONS = {
@@ -25,8 +35,11 @@ export const SECTIONS = {
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
 export const API = {
-  LOGIN: '/auth/login',
+  PATIENT_LOGIN: '/auth/patient/login',
+  DOCTOR_LOGIN: '/auth/doctor/login',
+  ADMIN_LOGIN: '/auth/admin/login',
   REGISTER: '/auth/register',
+  DOCTOR_REGISTER: '/auth/doctor/register',
   LOGOUT: '/auth/logout',
   ME: '/auth/me',
   FORGOT_PASSWORD: '/auth/forgot-password',
@@ -44,4 +57,5 @@ export const API = {
   ADMIN_DOCTORS: '/admin/doctors',
   ADMIN_APPOINTMENTS: '/admin/appointments',
   ADMIN_UPDATE_DOCTOR: (id) => '/admin/doctors/' + encodeURIComponent(id),
+  ADMIN_REVIEW_DOCTOR: (id) => '/admin/doctors/' + encodeURIComponent(id) + '/approval',
 }
