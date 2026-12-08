@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth.js'
 export default function NavBar() {
   const { token, role, logout } = useAuth()
   const navigate = useNavigate()
+  const home = token && role === 'doctor' ? '/doctor' : token ? '/my-appointments' : '/'
 
   function handleLogout() {
     logout()
@@ -13,12 +14,16 @@ export default function NavBar() {
   return (
     <header className="site-header">
       <nav className="navigation" aria-label="Main navigation">
-        <Link className="brand" to={token ? '/my-appointments' : '/'}>MediSlot</Link>
+        <Link className="brand" to={home}>MediSlot</Link>
         <div className="nav-links">
           {token ? (
             <>
-              <Link to="/book">Book appointment</Link>
-              <Link to="/my-appointments">My appointments</Link>
+              {role === 'patient' && (
+                <>
+                  <Link to="/book">Book appointment</Link>
+                  <Link to="/my-appointments">My appointments</Link>
+                </>
+              )}
               {role === 'doctor' && <Link to="/doctor">Doctor panel</Link>}
               <button className="secondary" type="button" onClick={handleLogout}>Log out</button>
             </>

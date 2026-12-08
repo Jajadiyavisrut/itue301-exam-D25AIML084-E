@@ -6,7 +6,8 @@ export default function ProtectedRoute({ requiredRole }) {
 
   if (!token) return <Navigate to="/" replace />
   if (requiredRole && role !== requiredRole) {
-    return <Navigate to="/my-appointments" replace />
+    const destination = role === 'doctor' ? '/doctor' : role === 'patient' ? '/my-appointments' : '/'
+    return <Navigate to={destination} replace />
   }
 
   return <Outlet />

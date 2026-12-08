@@ -2,7 +2,7 @@
 
 ## Overview
 
-MediSlot gives patients one place to select a doctor, book an in-person or video visit, and manage their appointments. Doctors have a separate, role-restricted workspace. This milestone delivers the frontend workflows and their API contracts. The current Express backend exposes a MongoDB-backed health check.
+MediSlot lets patients register, sign in, select a doctor, book an in-person or video visit, and manage appointments saved to MongoDB. Doctors sign in to a separate workspace. The API supports doctor availability changes and appointment status transitions.
 
 ## Features
 
@@ -10,7 +10,8 @@ MediSlot gives patients one place to select a doctor, book an in-person or video
 - Token-aware navigation and a doctor-only route. The frontend persists the session in browser storage and clears it on an authenticated HTTP 401.
 - Doctor selection, visit details, a live fee estimate, and server-confirmed booking details. Appointment cards support combined filters and parent-handled cancellation.
 - Lazy loading for the doctor workspace. The appointment status-management interface is a placeholder.
-- Live authentication, booking, doctor data, cancellation, and status management await the corresponding backend endpoints. Password recovery also requires an email service.
+- Registration, sign-in, doctor data, appointment booking, and cancellation use the live MongoDB-backed API.
+- Password recovery requires a token delivery service and remains unavailable. Doctor availability and status updates are currently available through the API.
 
 ## Technology Stack
 
@@ -18,18 +19,18 @@ MediSlot gives patients one place to select a doctor, book an in-person or video
 | --- | --- |
 | Frontend | JavaScript, React 19, React Router DOM 7, Vite 8, plain CSS, native Fetch API |
 | Backend and database | Node.js 24, Express 5, Mongoose 9, MongoDB Community or Atlas |
-| Authentication | React Context and Bearer request headers implemented. Server-side JWT verification and bcrypt password hashing planned. |
+| Authentication | React Context, Bearer JWTs with one-hour expiry, and bcrypt password hashing |
 | Caching and events | Node-cache and Node.js EventEmitter planned for Task 5. |
 
 ## System Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React frontend"] -->|"JSON /api/v1 requests"| API["Express REST API"]
-    API -->|"Mongoose connection"| DB[("MongoDB")]
+    Browser["React frontend"] -->|"JSON and Bearer token"| API["Express routes and middleware"]
+    API -->|"Mongoose models"| DB[("MongoDB · User, Doctor, Appointment")]
 ```
 
-The health endpoint exercises the live connection. The business API routes, server-side authentication, caching, and event processing are upcoming milestones.
+Express starts listening after the MongoDB ping and model indexes are ready. Caching and event processing are pending Task 5.
 
 ## Project Structure
 
@@ -51,8 +52,10 @@ itue301-exam-D25AIML084-E/
 │   ├── events/
 │   ├── listeners/
 │   ├── .env.example
+│   ├── seed.js
 │   └── server.js
-├── output/playwright/task2/
+├── start.py
+├── output/playwright/
 ├── skills/
 └── AGENTS.md
 ```
@@ -60,6 +63,7 @@ itue301-exam-D25AIML084-E/
 ## Prerequisites
 
 - Windows with PowerShell, Node.js 24 and npm 11 (verified with Node.js 24.12.0 and npm 11.6.2).
+- Python 3 for the one-command Windows launcher.
 - MongoDB Community Server (verified with 8.3.7) or access to a MongoDB Atlas cluster.
 - A Chromium browser for frontend and network verification.
 
@@ -80,7 +84,13 @@ if (!(Test-Path 'backend/.env')) {
 }
 ```
 
-For a local connection, ensure the MongoDB service is running. For Atlas, set `MONGO_URI` in the local backend environment file to your own cluster's connection string and database name.
+For a local connection, ensure the MongoDB service is running. For Atlas, use your cluster's connection string with the `medislot` database in `backend/.env` and allow the application's IP address in Atlas. Keep environment files private.
+
+Run the idempotent doctor seed from the repository root. It inserts any missing demo doctors and preserves existing records and availability.
+
+```powershell
+npm.cmd --prefix backend run seed
+```
 
 ## Environment Variables
 
@@ -89,11 +99,17 @@ For a local connection, ensure the MongoDB service is running. For Atlas, set `M
 | `VITE_API_URL` | `frontend/.env` | `http://localhost:5000/api/v1` |
 | `PORT` | `backend/.env` | `5000` |
 | `MONGO_URI` | `backend/.env` | `mongodb://127.0.0.1:27017/medislot` |
-| `JWT_SECRET` | `backend/.env` | Generate a private value locally. Required by the planned JWT backend. |
+| `JWT_SECRET` | `backend/.env` | Generate a private value locally for signing and verifying JWTs. |
 
 ## Running the Application
 
-Run each command in its own PowerShell terminal from the repository root.
+From the repository root, run both applications in one PowerShell terminal. Press Ctrl+C to stop the processes started by the launcher.
+
+```powershell
+python start.py
+```
+
+Alternatively, run each command in its own PowerShell terminal.
 
 ```powershell
 npm.cmd --prefix backend run dev
@@ -110,32 +126,36 @@ Open the frontend at `http://localhost:5173`. Check the backend at `http://local
 | Method | Endpoint | Access | Description | Status |
 | --- | --- | --- | --- | --- |
 | GET | `/api/v1/health` | Public | Report MongoDB connection status | Live |
-| POST | `/api/v1/auth/register` | Public | Create a patient account | Frontend wired. Task 3 backend pending. |
-| POST | `/api/v1/auth/login` | Public | Return user, role, and access token | Frontend wired. Task 3 backend pending. |
-| GET | `/api/v1/doctors` | Signed-in user in this UI | List doctor names, specializations, fees, and availability | Frontend wired. Backend pending. |
-| POST | `/api/v1/appointments` | Patient | Book a visit and return the appointment number and confirmed fee | Frontend wired. Backend pending. |
-| GET | `/api/v1/appointments/my` | Patient | List the signed-in patient's appointments | Frontend wired. Backend pending. |
-| PATCH | `/api/v1/appointments/:id/cancel` | Patient owner | Cancel a booked appointment by MongoDB ID | Frontend wired. Backend pending. |
-| GET | Doctor appointment list route, path pending | Doctor | List appointments assigned to the signed-in doctor | Planned |
-| PATCH | Doctor appointment status route, path pending | Doctor | Update the status of an assigned appointment | Planned |
+| POST | `/api/v1/auth/register` | Public | Create a patient account | Live |
+| POST | `/api/v1/auth/login` | Public | Return user, role, and access token | Live |
+| GET | `/api/v1/doctors` | Public | List doctor names, specializations, fees, and availability | Live |
+| PATCH | `/api/v1/doctors/:id` | Doctor | Set doctor availability | Live |
+| POST | `/api/v1/appointments` | Patient | Book a visit and return the appointment number and confirmed fee | Live |
+| GET | `/api/v1/appointments/my` | Patient | List the signed-in patient's appointments | Live |
+| PATCH | `/api/v1/appointments/:id/cancel` | Appointment owner | Cancel a booked appointment by MongoDB ID | Live |
+| PATCH | `/api/v1/appointments/:id/status` | Doctor | Advance an appointment to its next allowed status | Live |
 
-The frontend currently expects doctor availability as a boolean `isAvailable` or `available`, populated doctor names in `doctorId.name`, and booking confirmations containing `appointmentNo` and `fee`. Verify these response contracts when the backend routes are added.
+Booking dates use `YYYY-MM-DD` and India clinic calendar days. The server stores dates at midnight UTC and calculates the fee. Doctor patch routes require the doctor role. The current schema does not map a doctor user to an individual Doctor record.
 
 ## Authentication and Authorization
 
-AuthContext stores the user, role, and token returned by the API. Protected routes require a session, and the Doctor Panel also requires the doctor role. The backend will verify JWTs independently of the UI, use bcrypt to hash passwords, assign the patient role when registering a public user, and enforce appointment ownership. Confirmation fields catch input mistakes.
+AuthContext stores the user, role, and token returned by the API. Protected routes match the session role. Express verifies the JWT independently of the UI, uses bcrypt to hash passwords, assigns the patient role during public registration, and checks appointment ownership on cancellation.
 
 Password recovery is pending. The reset form requires a token from a reset link, and the request form reports when the service is unavailable. The future backend must issue expiring, single-use tokens and deliver them via email.
 
+## Middleware Pipeline
+
+The global logger records method, path, status, and duration on response completion. CORS and JSON parsing precede the route handlers. Protected routes verify the token before enforcing the role. Booking validates input before querying MongoDB. Unknown routes and handled errors return JSON with `success: false` and `message`.
+
 ## Database Design
 
-| Planned model | Purpose |
+| Collection | Schema and indexes |
 | --- | --- |
-| User | Name, unique email, phone, password hash, and role |
-| Doctor | Name, specialization, consultation fee, and availability |
-| Appointment | Patient and doctor references, appointment number, date, slot, visit type, status, and confirmed fee |
+| User | Name, normalized unique email, phone, bcrypt password hash excluded by default, and role |
+| Doctor | Name, specialization, consultation fee from ₹100 to ₹5,000, and availability |
+| Appointment | Patient and doctor references, unique appointment number, UTC date, permitted time slot, visit type, status, and confirmed fee |
 
-MongoDB connectivity is live. These application models are planned for subsequent backend tasks.
+All schemas use timestamps. A partial unique index on doctor, date, and time slot prevents double bookings while allowing rebooking after cancellation. The patient/date index supports appointment history.
 
 ## Performance Optimization
 
@@ -165,7 +185,8 @@ The historical Task 1 baseline was `index-vJ7-a9kV.js`, **265.76 kB raw** and **
 
 ## Richardson Maturity Model
 
-Pending Task 3. Assess the implemented resource paths, HTTP methods, and hypermedia controls before assigning a maturity level.
+**Level 2.** The API uses resource-oriented paths, HTTP methods, and meaningful response status codes.
+Responses omit hypermedia controls, which are required for Level 3.
 
 ## Event-Driven Architecture
 
@@ -184,11 +205,19 @@ npm.cmd --prefix frontend run preview
 ```
 
 - Production build and lint passed. The preview emitted a separate Doctor Panel chunk.
-- The live Express health endpoint returned HTTP 200 with MongoDB connected. The six frontend business endpoints returned HTTP 404. Live authentication and appointment operations are blocked pending backend implementation.
-- Chromium checks passed with intercepted responses for account validation, password visibility, request loading and errors, doctor availability, booking and conflict handling, combined filters, cancellation, and session expiry. The tested mobile layouts fit a 390 px viewport.
-- The doctor role, Suspense fallback, and chunk request were verified in an isolated session. The application ships without mock API data or test authentication.
+- The live API tests passed against the configured Atlas database. Checks covered all eight routes, password hashing, role enforcement, expired tokens, ownership, input validation, fee calculation, slot conflicts under concurrent requests, rebooking after cancellation, and status transitions. The test removed its disposable users, appointments, and doctor record.
+- Live Chromium tests passed for patient registration and sign-in, seeded doctor data, booking and duplicate rejection, appointment filters, cancellation, invalid-token redirect, doctor sign-in, and logout. Both npm scripts started via `start.py`, which also rejected an occupied port and cleaned up the isolated run.
 
 ## Screenshots
+
+Task 3 screenshots use real API responses and disposable accounts.
+
+- [Registration success](output/playwright/task3/01-registration-success.png) and [booking dashboard after sign-in](output/playwright/task3/02-booking-dashboard.png)
+- [Confirmed booking](output/playwright/task3/03-confirmed-booking.png) and [duplicate booking](output/playwright/task3/04-duplicate-booking.png)
+- [Saved appointment history](output/playwright/task3/05-appointment-history.png) and [cancellation](output/playwright/task3/06-cancellation.png)
+- [Doctor workspace](output/playwright/task3/07-doctor-panel.png) and [unauthorized JSON response](output/playwright/task3/08-unauthorized-response.png)
+
+Task 2 reference screenshots follow.
 
 - [Sign-in](output/playwright/task2/01-login.png)
 - [Patient signup](output/playwright/task2/02-signup.png)
@@ -196,6 +225,20 @@ npm.cmd --prefix frontend run preview
 - [Combined appointment filters](output/playwright/task2/04-appointment-filters.png) with fixture data
 - [Appointments on mobile](output/playwright/task2/05-appointments-mobile.png) with fixture data
 - [Doctor workspace](output/playwright/task2/06-doctor-panel.png) with an isolated doctor session
+
+### Postman or Thunder Client evidence
+
+Set `baseUrl` to `http://localhost:5000/api/v1`. Obtain a patient token using `POST {{baseUrl}}/auth/login` with `{"email":"{{patientEmail}}","password":"{{patientPassword}}"}`. Use the token as a secret variable and keep authentication headers out of the screenshot. Get an available `doctorId` from `GET {{baseUrl}}/doctors`.
+
+| Evidence | Request | Authentication and body |
+| --- | --- | --- |
+| Booking 201 | `POST {{baseUrl}}/appointments` | Patient Bearer token, `{"doctorId":"{{doctorId}}","date":"{{futureDate}}","timeSlot":"09:30","visitType":"video"}` |
+| Duplicate 409 | Repeat the booking POST | Same doctor, date and time slot |
+| Unauthorized 401 | `GET {{baseUrl}}/appointments/my` | No Authorization header |
+| Forbidden 403 | `PATCH {{baseUrl}}/doctors/{{doctorId}}` | Patient Bearer token, `{"isAvailable":false}` |
+| Validation 400 | `POST {{baseUrl}}/appointments` | Patient Bearer token, `{"doctorId":"{{doctorId}}","date":"2099-02-30","timeSlot":"09:30","visitType":"video"}` |
+
+For the saved-document screenshot, open `medislot` → `Appointment` in MongoDB Compass. Filter by the `appointmentNo` from the 201 response and capture only the appointment fields needed for assessment.
 
 ## References
 
@@ -205,6 +248,7 @@ npm.cmd --prefix frontend run preview
 - Client-side navigation. [React Router Link](https://reactrouter.com/api/components/Link)
 - Response-status checks and cancellation with AbortController. [MDN Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch)
 - Credential handling and token-based recovery. [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+- Express error propagation, schemas, partial indexes, token verification, and hashing. [Express](https://expressjs.com/en/guide/error-handling/) · [Mongoose](https://mongoosejs.com/docs/guide.html) · [MongoDB](https://www.mongodb.com/docs/manual/core/index-partial/) · [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) · [bcrypt](https://github.com/kelektiv/node.bcrypt.js)
 
 ## Author
 

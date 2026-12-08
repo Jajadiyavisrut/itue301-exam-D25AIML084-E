@@ -22,7 +22,7 @@ function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route element={<ProtectedRoute />}>
+          <Route element={<ProtectedRoute requiredRole="patient" />}>
             <Route path="/book" element={<BookAppointmentPage />} />
             <Route path="/my-appointments" element={<MyAppointmentsPage />} />
           </Route>
