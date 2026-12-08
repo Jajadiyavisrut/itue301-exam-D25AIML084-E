@@ -2,16 +2,16 @@
 
 ## Overview
 
-MediSlot lets patients register, sign in, select a doctor, book an in-person or video visit, and manage appointments saved to MongoDB. Doctors sign in to a separate workspace. The API supports doctor availability changes and appointment status transitions.
+MediSlot lets patients register, sign in, select a doctor, book an in-person or video visit, and manage appointments saved to MongoDB. Role-specific dashboards give patients their appointment history, doctors their assigned visits, and administrators the clinic's operational totals and records.
 
 ## Features
 
 - Separate sign-in, patient signup, forgot-password, and reset-password pages with field-level validation and password visibility controls.
-- Token-aware navigation and a doctor-only route. The frontend persists the session in browser storage and clears it on an authenticated HTTP 401.
+- HTTP-only browser sessions restore on refresh. The app returns to sign-in on an authenticated HTTP 401.
 - Doctor selection, visit details, a live fee estimate, and server-confirmed booking details. Appointment cards support combined filters and parent-handled cancellation.
-- Lazy loading for the doctor workspace. The appointment status-management interface is a placeholder.
+- Lazy-loaded doctor and admin workspaces. Doctors manage their own availability and appointment statuses. Admins can add doctors and change availability.
 - Registration, sign-in, doctor data, appointment booking, and cancellation use the live MongoDB-backed API.
-- Password recovery requires a token delivery service and remains unavailable. Doctor availability and status updates are currently available through the API.
+- Password recovery requires a token delivery service and remains unavailable.
 
 ## Technology Stack
 
@@ -19,14 +19,15 @@ MediSlot lets patients register, sign in, select a doctor, book an in-person or 
 | --- | --- |
 | Frontend | JavaScript, React 19, React Router DOM 7, Vite 8, plain CSS, native Fetch API |
 | Backend and database | Node.js 24, Express 5, Mongoose 9, MongoDB Community or Atlas |
-| Authentication | React Context, Bearer JWTs with one-hour expiry, and bcrypt password hashing |
+| Authentication | React Context, HTTP-only cookie sessions, Bearer JWTs with one-hour expiry, and bcrypt password hashing |
 | Caching and events | Node-cache and Node.js EventEmitter planned for Task 5. |
 
 ## System Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React frontend"] -->|"JSON and Bearer token"| API["Express routes and middleware"]
+    Browser["React frontend"] -->|"JSON and HTTP-only session cookie"| API["Express origin checks and role guards"]
+    Client["Exam API client"] -->|"Bearer JWT"| API
     API -->|"Mongoose models"| DB[("MongoDB · User, Doctor, Appointment")]
 ```
 
@@ -100,6 +101,9 @@ npm.cmd --prefix backend run seed
 | `PORT` | `backend/.env` | `5000` |
 | `MONGO_URI` | `backend/.env` | `mongodb://127.0.0.1:27017/medislot` |
 | `JWT_SECRET` | `backend/.env` | Generate a private value locally for signing and verifying JWTs. |
+| `FRONTEND_ORIGIN` | `backend/.env` | `http://localhost:5173` for local development. Set the exact HTTPS frontend origin in production. |
+| `ADMIN_USERNAME` | `backend/.env` | `admin001` |
+| `ADMIN_PASSWORD` | `backend/.env` | Set privately before running the administrator seed. |
 
 ## Running the Application
 
@@ -121,6 +125,30 @@ npm.cmd --prefix frontend run dev
 
 Open the frontend at `http://localhost:5173`. Check the backend at `http://localhost:5000/api/v1/health`.
 
+Use `localhost` consistently for both processes. A different frontend origin requires matching `FRONTEND_ORIGIN` and `VITE_API_URL` settings. Restart both processes after changing environment configuration.
+
+## Role Dashboards
+
+The cookie sessions, dedicated dashboards, and administrator tools extend the original examination workflows.
+
+| Role | Route | Features |
+| --- | --- | --- |
+| Patient | `/patient/dashboard` | Personal totals and recent appointments. The existing booking and history routes are `/book` and `/my-appointments`. |
+| Doctor | `/doctor` | Linked profile, availability, today's and upcoming appointments, and forward status updates. |
+| Administrator | `/admin` | Clinic totals, patients and appointments, doctor creation, and availability management. |
+
+Frontend routes and API paths are centralized in `frontend/src/config/urls.js`. The API base URL still comes from `VITE_API_URL`.
+
+## Administrator Initialization
+
+Set `ADMIN_PASSWORD` privately in `backend/.env` and run the seed once. The default username is `admin001`. The seed preserves an existing administrator password.
+
+```powershell
+npm.cmd --prefix backend run seed:admin
+```
+
+Sign in using the administrator username. Patient and doctor users sign in with email. Public registration always creates patients. Provision doctors through a controlled database operation by linking a doctor-role User's `doctorId` to its Doctor document ID. Each doctor profile may be linked to one account. Existing seed profiles retain their data.
+
 ## API Reference
 
 | Method | Endpoint | Access | Description | Status |
@@ -134,12 +162,22 @@ Open the frontend at `http://localhost:5173`. Check the backend at `http://local
 | GET | `/api/v1/appointments/my` | Patient | List the signed-in patient's appointments | Live |
 | PATCH | `/api/v1/appointments/:id/cancel` | Appointment owner | Cancel a booked appointment by MongoDB ID | Live |
 | PATCH | `/api/v1/appointments/:id/status` | Doctor | Advance an appointment to its next allowed status | Live |
+| GET | `/api/v1/auth/me` | Authenticated | Restore safe user information | Live |
+| POST | `/api/v1/auth/logout` | Session client | Clear the session cookie | Live |
+| GET | `/api/v1/doctor/profile`, `/api/v1/doctor/appointments` | Doctor | Get the linked profile and assigned visits | Live |
+| GET | `/api/v1/admin/dashboard`, `/api/v1/admin/users`, `/api/v1/admin/doctors`, `/api/v1/admin/appointments` | Admin | Read totals, patients, doctors, and appointments | Live |
+| POST | `/api/v1/admin/doctors` | Admin | Create a doctor profile | Live |
+| PATCH | `/api/v1/admin/doctors/:id` | Admin | Update doctor availability | Live |
 
-Booking dates use `YYYY-MM-DD` and India clinic calendar days. The server stores dates at midnight UTC and calculates the fee. Doctor patch routes require the doctor role. The current schema does not map a doctor user to an individual Doctor record.
+Booking dates use `YYYY-MM-DD` and India clinic calendar days. The server stores dates at midnight UTC and calculates the fee. Doctor write routes enforce ownership through `User.doctorId`. Administrator availability updates share the same validation and update handler.
 
 ## Authentication and Authorization
 
-AuthContext stores the user, role, and token returned by the API. Protected routes match the session role. Express verifies the JWT independently of the UI, uses bcrypt to hash passwords, assigns the patient role during public registration, and checks appointment ownership on cancellation.
+Browser login sets a one-hour `medislot_session` cookie with `HttpOnly`, `SameSite=Lax`, and path `/`. The cookie also uses `Secure` in HTTPS deployments. AuthContext stores only user details and restores the session through `GET /auth/me` before protected routes redirect. Logout clears the cookie using matching attributes. Independently issued Bearer tokens remain valid until their expiry.
+
+Fetch uses credentialed requests. Express allows the configured frontend origin and requires that origin for cookie-authenticated writes. Non-browser clients can obtain a JWT from the login response without an Origin header and use `Authorization: Bearer <token>` for the examination API.
+
+New passwords need at least eight characters, including an uppercase English letter, lowercase English letter, digit, and special character. The frontend checklist and backend regex enforce these rules. A separate 72-byte UTF-8 limit protects against bcrypt truncation. Existing passwords are checked as entered during sign-in.
 
 Password recovery is pending. The reset form requires a token from a reset link, and the request form reports when the service is unavailable. The future backend must issue expiring, single-use tokens and deliver them via email.
 
@@ -151,7 +189,7 @@ The global logger records method, path, status, and duration on response complet
 
 | Collection | Schema and indexes |
 | --- | --- |
-| User | Name, normalized unique email, phone, bcrypt password hash excluded by default, and role |
+| User | Name, normalized unique email, phone, bcrypt password hash excluded by default, role, optional unique username, and optional unique Doctor reference |
 | Doctor | Name, specialization, consultation fee from ₹100 to ₹5,000, and availability |
 | Appointment | Patient and doctor references, unique appointment number, UTC date, permitted time slot, visit type, status, and confirmed fee |
 
@@ -207,8 +245,16 @@ npm.cmd --prefix frontend run preview
 - Production build and lint passed. The preview emitted a separate Doctor Panel chunk.
 - The live API tests passed against the configured Atlas database. Checks covered all eight routes, password hashing, role enforcement, expired tokens, ownership, input validation, fee calculation, slot conflicts under concurrent requests, rebooking after cancellation, and status transitions. The test removed its disposable users, appointments, and doctor record.
 - Live Chromium tests passed for patient registration and sign-in, seeded doctor data, booking and duplicate rejection, appointment filters, cancellation, invalid-token redirect, doctor sign-in, and logout. Both npm scripts started via `start.py`, which also rejected an occupied port and cleaned up the isolated run.
+- Session enhancement tests against Atlas verified cookie attributes, credentialed CORS, origin rejection on cookie writes, Bearer compatibility, expired credentials, password validation, doctor ownership, and dashboard totals against database counts. The administrator seed preserved the disposable account's bcrypt hash on repeat initialization.
+- Chromium verified confirmation fields, refresh and logout, the three role dashboards, doctor availability and check-in controls, admin doctor creation, live booking and cancellation, and a 390 px admin layout. Production build and lint passed. The default `python start.py` launcher served the updated frontend and backend. Disposable verification records were removed.
 
 ## Screenshots
+
+Session enhancement screenshots use real Atlas responses with disposable accounts.
+
+- [Patient dashboard](output/playwright/session-dashboards/01-patient-dashboard.png)
+- [Doctor dashboard and assigned appointments](output/playwright/session-dashboards/02-doctor-dashboard.png)
+- [Administrator statistics](output/playwright/session-dashboards/03-admin-statistics.png)
 
 Task 3 screenshots use real API responses and disposable accounts.
 
@@ -248,6 +294,7 @@ For the saved-document screenshot, open `medislot` → `Appointment` in MongoDB 
 - Client-side navigation. [React Router Link](https://reactrouter.com/api/components/Link)
 - Response-status checks and cancellation with AbortController. [MDN Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch)
 - Credential handling and token-based recovery. [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+- Session cookie attributes, credentialed origins, and CSRF checks. [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) · [Express CORS](https://expressjs.com/en/resources/middleware/cors/) · [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 - Express error propagation, schemas, partial indexes, token verification, and hashing. [Express](https://expressjs.com/en/guide/error-handling/) · [Mongoose](https://mongoosejs.com/docs/guide.html) · [MongoDB](https://www.mongodb.com/docs/manual/core/index-partial/) · [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) · [bcrypt](https://github.com/kelektiv/node.bcrypt.js)
 
 ## Author

@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { passwordChecks } from '../validation.js'
 
+const requirementsList = {
+  longEnough: 'At least 8 characters',
+  uppercase: 'One uppercase letter',
+  lowercase: 'One lowercase letter',
+  number: 'One number',
+  special: 'One special character',
+  withinLimit: 'No more than 72 UTF-8 bytes',
+}
+
 export default function FormField({ id, label, error, type = 'text', requirements, ...inputProps }) {
   const [visible, setVisible] = useState(false)
   const password = type === 'password'
@@ -21,8 +30,9 @@ export default function FormField({ id, label, error, type = 'text', requirement
       </div>
       {checks && (
         <ul className="password-rules" id={id + '-requirements'}>
-          <li data-met={checks.longEnough}>{checks.longEnough ? 'Met' : 'Required'} · At least 8 characters</li>
-          <li data-met={checks.withinLimit}>{checks.withinLimit ? 'Met' : 'Required'} · No more than 72 UTF-8 bytes</li>
+          {Object.entries(requirementsList).map(([rule, label]) => (
+            <li key={rule} data-met={checks[rule]}>{checks[rule] ? 'Met' : 'Required'} · {label}</li>
+          ))}
         </ul>
       )}
       {error && <p className="field-error" id={id + '-error'}>{error}</p>}

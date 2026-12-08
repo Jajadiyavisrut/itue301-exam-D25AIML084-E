@@ -8,9 +8,12 @@ import LoginPage from './pages/LoginPage.jsx'
 import MyAppointmentsPage from './pages/MyAppointmentsPage.jsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
+import PatientDashboard from './pages/PatientDashboard.jsx'
+import { ROUTES } from './config/urls.js'
 import './App.css'
 
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel.jsx'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'))
 
 function App() {
   return (
@@ -18,22 +21,30 @@ function App() {
       <NavBar />
       <main className="page">
         <Routes>
-          <Route path="/" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+          <Route path={ROUTES.SIGNUP} element={<SignupPage />} />
+          <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+          <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
           <Route element={<ProtectedRoute requiredRole="patient" />}>
-            <Route path="/book" element={<BookAppointmentPage />} />
-            <Route path="/my-appointments" element={<MyAppointmentsPage />} />
+            <Route path={ROUTES.PATIENT_DASHBOARD} element={<PatientDashboard />} />
+            <Route path={ROUTES.BOOK_APPOINTMENT} element={<BookAppointmentPage />} />
+            <Route path={ROUTES.MY_APPOINTMENTS} element={<MyAppointmentsPage />} />
           </Route>
           <Route element={<ProtectedRoute requiredRole="doctor" />}>
-            <Route path="/doctor" element={
+            <Route path={ROUTES.DOCTOR_DASHBOARD} element={
               <Suspense fallback={<p className="notice" role="status">Loading doctor tools…</p>}>
                 <DoctorPanel />
               </Suspense>
             } />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route element={<ProtectedRoute requiredRole="admin" />}>
+            <Route path={ROUTES.ADMIN_DASHBOARD} element={
+              <Suspense fallback={<p className="notice" role="status">Loading admin tools…</p>}>
+                <AdminDashboard />
+              </Suspense>
+            } />
+          </Route>
+          <Route path="*" element={<Navigate to={ROUTES.LOGIN} replace />} />
         </Routes>
       </main>
     </>

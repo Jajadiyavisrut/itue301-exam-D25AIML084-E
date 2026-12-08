@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import { useAuth } from '../context/useAuth.js'
+import { API, ROUTES } from '../config/urls.js'
 
 const timeSlots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30']
 const isAvailable = (doctor) => (doctor.isAvailable ?? doctor.available) === true
@@ -12,7 +13,7 @@ function today() {
 }
 
 export default function BookAppointmentPage() {
-  const { token, logout } = useAuth()
+  const { expireSession } = useAuth()
   const [doctors, setDoctors] = useState([])
   const [doctorLoading, setDoctorLoading] = useState(true)
   const [doctorError, setDoctorError] = useState('')
@@ -29,7 +30,7 @@ export default function BookAppointmentPage() {
     const { signal } = controller
     async function loadDoctors() {
       try {
-        const response = await apiRequest('/doctors', { token, signal, onUnauthorized: logout })
+        const response = await apiRequest(API.DOCTORS, { signal, onUnauthorized: expireSession })
         const list = response?.doctors ?? response
         if (!Array.isArray(list)) throw new Error('MediSlot could not read the doctor list.')
         if (!signal.aborted) setDoctors(list)
@@ -41,7 +42,7 @@ export default function BookAppointmentPage() {
     }
     loadDoctors()
     return () => controller.abort()
-  }, [token, logout])
+  }, [expireSession])
 
   const doctor = doctors.find((entry) => entry._id === doctorId)
   const payableFee = doctor
@@ -61,8 +62,8 @@ export default function BookAppointmentPage() {
     }
     setSubmitting(true)
     try {
-      const response = await apiRequest('/appointments', {
-        method: 'POST', body: { doctorId, date, timeSlot, visitType }, token, onUnauthorized: logout,
+      const response = await apiRequest(API.BOOK_APPOINTMENT, {
+        method: 'POST', body: { doctorId, date, timeSlot, visitType }, onUnauthorized: expireSession,
       })
       const appointment = response?.appointment ?? response
       if (!appointment?.appointmentNo || appointment.fee == null) {
@@ -85,7 +86,7 @@ export default function BookAppointmentPage() {
       </header>
       {confirmation && <div className="notice success" role="status">
         Appointment {confirmation.appointmentNo} confirmed. Confirmed fee ₹{confirmation.fee}.{' '}
-        <Link to="/my-appointments">Go to My Appointments</Link>
+        <Link to={ROUTES.MY_APPOINTMENTS}>Go to My Appointments</Link>
       </div>}
       <form className="booking-layout" onSubmit={handleSubmit} aria-busy={doctorLoading || submitting}>
         <div className="panel">

@@ -8,10 +8,11 @@ const Doctor = require('./models/Doctor');
 const { Appointment } = require('./models/Appointment');
 const requestLogger = require('./middleware/requestLogger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { frontendOrigin } = require('./middleware/session');
 
 const app = express();
 app.use(requestLogger);
-app.use(cors());
+app.use(cors({ origin: frontendOrigin, credentials: true }));
 app.use(express.json());
 
 app.get('/api/v1/health', (req, res) => {
@@ -23,8 +24,10 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1/auth', require('./routes/auth'));
-app.use('/api/v1/doctors', require('./routes/doctors'));
+app.use('/api/v1/doctors', require('./routes/doctors').router);
 app.use('/api/v1/appointments', require('./routes/appointments'));
+app.use('/api/v1/doctor', require('./routes/doctorDashboard'));
+app.use('/api/v1/admin', require('./routes/admin'));
 app.use(notFound);
 app.use(errorHandler);
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../api.js'
+import { API, ROUTES } from '../config/urls.js'
 import FormField from '../components/FormField.jsx'
 import { isEmail } from '../validation.js'
 
@@ -23,7 +24,7 @@ export default function ForgotPasswordPage() {
     setFieldError('')
     setLoading(true)
     try {
-      await apiRequest('/auth/forgot-password', { method: 'POST', body: { email: email.trim() } })
+      await apiRequest(API.FORGOT_PASSWORD, { method: 'POST', body: { email: email.trim() } })
       setNotice('If an account exists for this email, you will receive reset instructions.')
     } catch (failure) {
       setError([404, 501].includes(failure.status) ? 'Password recovery is not configured yet.' : failure.message)
@@ -44,7 +45,7 @@ export default function ForgotPasswordPage() {
         {notice && <p className="notice success" role="status">{notice}</p>}
         <button disabled={loading} type="submit">{loading ? 'Requesting…' : 'Request Reset Link'}</button>
       </form>
-      <p className="auth-footer"><Link to="/">Back to Login</Link></p>
+      <p className="auth-footer"><Link to={ROUTES.LOGIN}>Back to Login</Link></p>
     </section>
   )
 }

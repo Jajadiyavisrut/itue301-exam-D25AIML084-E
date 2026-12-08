@@ -1,22 +1,21 @@
-const apiUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+import { API_BASE_URL } from './config/urls.js'
 
-export async function apiRequest(path, { method = 'GET', body, token, onUnauthorized, signal } = {}) {
-  if (!apiUrl) throw new Error('The MediSlot API URL is not configured.')
+export async function apiRequest(path, { method = 'GET', body, onUnauthorized, signal } = {}) {
+  if (!API_BASE_URL) throw new Error('The MediSlot API URL is not configured.')
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (token) headers.Authorization = 'Bearer ' + token
 
   let response
   try {
-    response = await fetch(apiUrl + path, {
-      method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body),
+    response = await fetch(API_BASE_URL + path, {
+      method, headers, credentials: 'include', signal, body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (error) {
     if (signal?.aborted) throw error
     throw new Error('Unable to connect to MediSlot. Check your connection and try again.')
   }
 
-  if (response.status === 401 && token && !signal?.aborted) onUnauthorized?.()
+  if (response.status === 401 && !signal?.aborted) onUnauthorized?.()
   const isJson = response.headers.get('content-type')?.includes('json')
   const data = isJson ? await response.json() : null
   if (!response.ok) {

@@ -1,0 +1,53 @@
+const express = require('express');
+const User = require('../models/User');
+const Doctor = require('../models/Doctor');
+const { Appointment } = require('../models/Appointment');
+const authGuard = require('../middleware/authGuard');
+const authorize = require('../middleware/authorize');
+const { updateAvailability } = require('./doctors');
+
+const router = express.Router();
+router.use(authGuard, authorize('admin'));
+
+router.get('/dashboard', async (req, res) => {
+  const [patients, doctors, statuses] = await Promise.all([
+    User.countDocuments({ role: 'patient' }),
+    Doctor.countDocuments(),
+    Appointment.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+  ]);
+  const counts = Object.fromEntries(statuses.map(({ _id, count }) => [_id, count]));
+  res.json({ success: true, stats: {
+    patients, doctors, appointments: statuses.reduce((sum, row) => sum + row.count, 0),
+    booked: counts.booked ?? 0, completed: counts.completed ?? 0, cancelled: counts.cancelled ?? 0,
+  } });
+});
+
+router.get('/users', async (req, res) => {
+  const users = await User.find({ role: 'patient' }).select('name email phone').sort({ name: 1 });
+  res.json({ success: true, users });
+});
+
+router.get('/doctors', async (req, res) => {
+  res.json({ success: true, doctors: await Doctor.find().sort({ name: 1 }) });
+});
+
+router.get('/appointments', async (req, res) => {
+  const appointments = await Appointment.find().sort({ date: -1, timeSlot: 1 })
+    .populate('patientId', 'name').populate('doctorId', 'name');
+  res.json({ success: true, appointments });
+});
+
+router.post('/doctors', async (req, res) => {
+  const { name, specialization, consultationFee, isAvailable = true } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim() || typeof specialization !== 'string' || !specialization.trim()
+    || !Number.isFinite(consultationFee) || consultationFee < 100 || consultationFee > 5000
+    || typeof isAvailable !== 'boolean') {
+    return res.status(400).json({ success: false, message: 'Enter a doctor name, specialization, and a fee between ₹100 and ₹5,000.' });
+  }
+  const doctor = await Doctor.create({ name, specialization, consultationFee, isAvailable });
+  res.status(201).json({ success: true, doctor });
+});
+
+router.patch('/doctors/:id', updateAvailability);
+
+module.exports = router;

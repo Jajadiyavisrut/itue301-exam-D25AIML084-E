@@ -60,11 +60,14 @@ router.patch('/:id/status', authGuard, authorize('doctor'), async (req, res) => 
   }
   const appointment = await Appointment.findById(id);
   if (!appointment) return res.status(404).json({ success: false, message: 'Appointment not found.' });
+  if (!req.user.doctorId?.equals(appointment.doctorId)) {
+    return res.status(403).json({ success: false, message: 'You can update only your assigned appointments.' });
+  }
   if (nextStatus.get(appointment.status) !== status) {
     return res.status(400).json({ success: false, message: 'That status transition is not allowed.' });
   }
   const updated = await Appointment.findOneAndUpdate(
-    { _id: id, status: appointment.status }, { status }, { returnDocument: 'after', runValidators: true },
+    { _id: id, doctorId: req.user.doctorId, status: appointment.status }, { status }, { returnDocument: 'after', runValidators: true },
   );
   if (!updated) {
     return res.status(400).json({ success: false, message: 'The appointment status changed. Refresh before trying again.' });

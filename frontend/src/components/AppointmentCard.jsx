@@ -29,7 +29,7 @@ export default function AppointmentCard({
         </div>
         <div><dt>Fee</dt><dd>₹{fee}</dd></div>
       </dl>
-      {status === 'booked' && (
+      {status === 'booked' && onCancel && (
         <button className="secondary" type="button" disabled={cancelling} onClick={() => onCancel(appointmentNo)}>
           {cancelling ? 'Cancelling…' : 'Cancel'}
         </button>

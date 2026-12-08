@@ -176,6 +176,26 @@ button:disabled { opacity: 0.65; cursor: not-allowed; }
 .filters > div { flex: 1 1 10rem; }
 .filters label { margin-top: 0; }
 
+.dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.dashboard h1 { margin-bottom: 0; }
+.dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.dashboard-button { display: inline-block; padding: 0.65rem 1rem; border-radius: 0.45rem; color: white; background: var(--blue); text-decoration: none; font-weight: 650; }
+.dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.75rem; margin: 0 0 1rem; }
+.dashboard-stats dd { margin: 0.25rem 0 0; font-size: 1.6rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.dashboard-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.dashboard-table { margin-top: 1rem; }
+.table-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
+.table-scroll th, .table-scroll td { padding: 0.65rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table-scroll thead { background: #eff5f8; }
+.table-scroll td button { white-space: nowrap; }
+.table-scroll th[scope="row"] { font-weight: 650; }
+.status-booked { background: #dbeafe; color: #1e40af; }
+.status-checked-in { background: #ccfbf1; color: #115e59; }
+.status-in-consultation { background: #ffedd5; color: #9a3412; }
+.status-completed { background: #dcfce7; color: #166534; }
+.status-cancelled { background: #e5e7eb; color: #374151; }
+
 @media (max-width: 46rem) {
   .login-layout, .booking-layout { grid-template-columns: 1fr; }
   .login-intro .auth-brand { margin-bottom: 0.65rem; }

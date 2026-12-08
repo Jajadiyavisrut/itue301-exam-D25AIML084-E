@@ -1,34 +1,33 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { apiRequest } from '../api.js'
+import { API } from '../config/urls.js'
 import { AuthContext } from './useAuth.js'
 
-const storageKey = 'medislot-auth'
-const signedOut = { user: null, token: null, role: null }
-
-function readAuth() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey))
-    return saved?.token ? saved : signedOut
-  } catch {
-    return signedOut
-  }
-}
-
 export function AuthProvider({ children }) {
-  const [auth, setAuth] = useState(readAuth)
+  const [user, setUser] = useState(null)
+  const [initializing, setInitializing] = useState(true)
 
-  function login({ user, token, role }) {
-    const session = { user, token, role }
-    localStorage.setItem(storageKey, JSON.stringify(session))
-    setAuth(session)
-  }
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    try { localStorage.removeItem('medislot-auth') } catch { /* Storage may be disabled. */ }
+    apiRequest(API.ME, { signal })
+      .then((session) => { if (!signal.aborted) setUser(session.user) })
+      .catch(() => { if (!signal.aborted) setUser(null) })
+      .finally(() => { if (!signal.aborted) setInitializing(false) })
+    return () => controller.abort()
+  }, [])
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(storageKey)
-    setAuth(signedOut)
+  const expireSession = useCallback(() => setUser(null), [])
+  const logout = useCallback(async () => {
+    await apiRequest(API.LOGOUT, { method: 'POST' })
+    setUser(null)
   }, [])
 
   return (
-    <AuthContext.Provider value={{ ...auth, login, logout }}>
+    <AuthContext.Provider value={{
+      user, role: user?.role, authenticated: !!user, initializing, login: setUser, logout, expireSession,
+    }}>
       {children}
     </AuthContext.Provider>
   )

@@ -1,13 +1,13 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { ROLE_HOME, ROUTES } from '../config/urls.js'
 
 export default function ProtectedRoute({ requiredRole }) {
-  const { token, role } = useAuth()
-
-  if (!token) return <Navigate to="/" replace />
+  const { authenticated, initializing, role } = useAuth()
+  if (initializing) return <p className="notice" role="status">Restoring your session…</p>
+  if (!authenticated) return <Navigate to={ROUTES.LOGIN} replace />
   if (requiredRole && role !== requiredRole) {
-    const destination = role === 'doctor' ? '/doctor' : role === 'patient' ? '/my-appointments' : '/'
-    return <Navigate to={destination} replace />
+    return <Navigate to={ROLE_HOME[role] ?? ROUTES.LOGIN} replace />
   }
 
   return <Outlet />

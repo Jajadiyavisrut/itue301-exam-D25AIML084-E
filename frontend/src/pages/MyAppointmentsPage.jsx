@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import { apiRequest } from '../api.js'
 import AppointmentCard from '../components/AppointmentCard.jsx'
 import { useAuth } from '../context/useAuth.js'
+import { API, ROUTES } from '../config/urls.js'
 
 const statuses = ['booked', 'checked-in', 'in-consultation', 'completed', 'cancelled']
 const visitTypes = ['in-person', 'video']
 
 export default function MyAppointmentsPage() {
-  const { token, logout } = useAuth()
+  const { expireSession } = useAuth()
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -25,7 +26,7 @@ export default function MyAppointmentsPage() {
       setLoading(true)
       setError('')
       try {
-        const response = await apiRequest('/appointments/my', { token, signal, onUnauthorized: logout })
+        const response = await apiRequest(API.MY_APPOINTMENTS, { signal, onUnauthorized: expireSession })
         const list = response?.appointments ?? response
         if (!Array.isArray(list)) throw new Error('Invalid appointment list')
         if (!signal.aborted) setAppointments(list)
@@ -37,7 +38,7 @@ export default function MyAppointmentsPage() {
     }
     loadAppointments()
     return () => controller.abort()
-  }, [token, logout, refresh])
+  }, [expireSession, refresh])
 
   const filtered = appointments.filter((appointment) =>
     (!status || appointment.status === status) && (!visitType || appointment.visitType === visitType))
@@ -50,8 +51,8 @@ export default function MyAppointmentsPage() {
     setPending((ids) => [...ids, id])
     setFeedback(null)
     try {
-      const response = await apiRequest('/appointments/' + encodeURIComponent(id) + '/cancel', {
-        method: 'PATCH', token, onUnauthorized: logout,
+      const response = await apiRequest(API.CANCEL_APPOINTMENT(id), {
+        method: 'PATCH', onUnauthorized: expireSession,
       })
       const updated = response?.appointment ?? response
       if (updated?.status !== 'cancelled') throw new Error('MediSlot could not confirm the cancellation.')
@@ -112,7 +113,7 @@ export default function MyAppointmentsPage() {
           <p>{appointments.length ? 'No appointments match these filters.' : 'No appointments to display.'}</p>
           {appointments.length
             ? <button type="button" className="secondary" onClick={clearFilters}>Show all appointments</button>
-            : <Link to="/book">Book an appointment</Link>}
+            : <Link to={ROUTES.BOOK_APPOINTMENT}>Book an appointment</Link>}
         </div>
       ))}
     </section>
